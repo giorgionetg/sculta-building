@@ -1,0 +1,243 @@
+# Sculta-Pipe building recipe. All dimensions are estimated meters.
+# The front faces negative Y. Enable left_side_visible for a corner return.
+# Use front_bays as an odd number of at least three for the central entrance.
+# base_type: 0 smooth, 1 horizontal bands, 2 staggered joints.
+# first_floor_pediment_type: 0 plain, 1 triangular, 2 curved, 3 mixed.
+# first_floor_balcony_type: 0 none, 1 continuous, 2 individual.
+# top_floor_arches: 0 rectangular, 1 arched, 2 central arch only.
+# Shutter angles: -1 disabled, 0 closed, 180 folded against the wall.
+# raised_floor_shutter_angle also accepts -2 for the original shutter module.
+# Neighbor heights use -1 for no neighbor. Returns cover exposed height differences.
+units("m")
+width = 13.5
+depth = 10.2
+facade_thickness = 0.60
+attached_volume = 0
+left_side_visible = 0
+left_neighbor_height = -1
+right_neighbor_height = -1
+returns_above_neighbors = 0
+blank_return_depth = 8.0
+side_rear_neighbor_height = -1
+height_scale = 1
+plaster_color = (0.75,0.43,0.29)
+blank_wall_color = (0.49,0.49,0.47)
+path_points = [(13,0,26,0,1.00), (26,0,39,0,1.08), (39,0,52,3,0.92), (52,3,65,6,1.00), (65,6,78,9,1.08), (78,9,90,16,0.92), (90,16,102,23,0.91), (102,23,113,32,1.00), (113,32,124,41,1.04)]
+basement_height = 1.65
+raised_floor_height = 4.9
+first_floor_height = 4.65
+second_floor_height = 4.05
+top_floor_height = 3.65
+front_bays = 3
+side_bays = 2
+trim_projection = 0.19
+balcony_projection = 1.12
+small_balcony_projection = 0.53
+cornice_projection = 0.68
+entrance_arch = 1
+entrance_keystone = 0
+top_floor_arches = 1
+first_floor_pediment_type = 0
+first_floor_balcony_type = 1
+first_floor_iron_railing = 0
+top_floor_small_balcony = 1
+corner_rustication = 1
+rustication_levels = 3
+first_floor_bands = 0
+base_type = 1
+top_floor_pilasters = 1
+cornice_brackets = 1
+stone_color = (0.86,0.79,0.67)
+corner_terrace = 0
+terrace_front_bays = 2
+terrace_side_bays = 2
+terrace_projection = 1.28
+stone_base = 0
+entrance_arch_stones = 0
+first_floor_panels = 0
+first_floor_pilasters = 0
+cornice_dentils = 0
+raised_floor_shutter_angle = -2
+first_floor_shutter_angle = -1
+second_floor_shutter_angle = -1
+top_floor_shutter_angle = -1
+
+
+z1 = basement_height
+z2 = z1+raised_floor_height
+z3 = z2+first_floor_height
+z4 = z3+second_floor_height
+z5 = z4+top_floor_height
+zc0 = basement_height*0.49
+zc1 = z1+raised_floor_height*0.57
+zc2 = z2+first_floor_height*0.52
+zc3 = z3+second_floor_height*0.52
+zc4 = z4+top_floor_height*0.49
+def bays(n,span)=[(i+0.5)*span/n-span/2 for i in range(n)]
+def lower_bays(n,l)=[-(i+1)*l/n for i in range(n//2)]+[(i+1)*l/n for i in range(n//2)]
+entrance_width = 2.22
+entrance_height = 4.35
+def return_side(m,l,p)=m | rot(0,0,-90) | move(-l/2,p/2,0)
+def equal_flag(a,b)=1-min(1,abs(a-b))
+def arch(w,h,d)=extrude2d([(-w/2,-h/2),(w/2,-h/2)]+[(w/2*cos(pi*i/20),h/2-w/2+w/2*sin(pi*i/20)) for i in range(21)],-d/2,d/2) | rot(90,0,0)
+def rect(w,h,d,x,y,z)=box(w,d,h,at=(x,y,z))
+def arch_at(w,h,d,x,y,z)=arch(w,h,d) | move(x,y,z)
+def opening(w,h,x,z)=rect(w,h,0.93,x,0.07,z)
+def profile(w,h,d,x,y,z,curved)=add([arch_at(w,h,d,x,y,z) for i in range(curved)]+[rect(w,h,d,x,y,z) for i in range(1-curved)])
+def center_bay(x)=1-ceil(min(1,abs(x)))
+all_arches = equal_flag(top_floor_arches,1)
+center_arch = equal_flag(top_floor_arches,2)
+def bay_arch(x)=all_arches+center_arch*center_bay(x)
+def top_opening(w,h,d,x,y,z)=profile(w,h,d,x,y,z,bay_arch(x))
+def openings(xs,lower)=[opening(1.13,0.99,x,zc0) for x in lower]+[opening(1.35,2.52,x,zc1) for x in lower]+[opening(1.42,2.55,x,zc2) for x in xs]+[opening(1.21,2.05,x,zc3) for x in xs]+[top_opening(1.2,2.16,0.93,x,0.07,zc4) for x in xs]
+def frame(w,h,d,x,z)=rect(w+0.32,h+0.31,d,x,-d/2,z) | cut(rect(w,h,d+0.16,x,-d/2,z))
+def arch_frame(x)=top_opening(1.53,2.46,trim_projection,x,-trim_projection/2,zc4) | cut(top_opening(1.2,2.16,trim_projection+0.15,x,-trim_projection/2,zc4))
+def sill(w,x,z)=rect(w,0.11,trim_projection+0.13,x,-(trim_projection+0.13)/2,z)
+def triangular_pediment(x)=extrude2d([(x-0.91,zc2+1.50),(x+0.91,zc2+1.50),(x,zc2+1.83)],0,trim_projection+0.04) | rot(90,0,0)
+def curved_pediment(x)=extrude2d([(x+0.91*cos(pi*i/16),zc2+1.50+0.33*sin(pi*i/16)) for i in range(17)],0,trim_projection+0.04) | rot(90,0,0)
+def pediment_group(xs)=add([triangular_pediment(x) for x in xs])
+def curved_pediment_group(xs)=add([curved_pediment(x) for x in xs])
+def mixed_pediment(x)=[triangular_pediment(x) for i in range(center_bay(x))]+[curved_pediment(x) for i in range(1-center_bay(x))]
+def mixed_pediments(xs)=add([add(mixed_pediment(x)) for x in xs])
+def pediments(xs)=[pediment_group(xs) for i in range(equal_flag(first_floor_pediment_type,1))]+[curved_pediment_group(xs) for i in range(equal_flag(first_floor_pediment_type,2))]+[mixed_pediments(xs) for i in range(equal_flag(first_floor_pediment_type,3))]
+def moldings(xs,lower)=[frame(1.13,0.99,0.11,x,zc0) for x in lower]+[frame(1.35,2.52,trim_projection*0.8,x,zc1) for x in lower]+[sill(1.83,x,zc1-1.32) for x in lower]+[frame(1.42,2.55,trim_projection,x,zc2) for x in xs]+[sill(1.91,x,zc2+1.48) for x in xs]+[sill(1.86,x,zc2-1.35) for x in xs]+[frame(1.21,2.05,trim_projection*0.65,x,zc3) for x in xs]+[arch_frame(x) for x in xs]+pediments(xs)
+def glass(xs,lower)=[rect(1.12,0.98,0.05,x,0.49,zc0) for x in lower]+[rect(1.41,2.54,0.05,x,0.49,zc2) for x in xs]+[rect(1.20,2.04,0.05,x,0.49,zc3) for x in xs]+[top_opening(1.19,2.15,0.05,x,0.49,zc4) for x in xs]
+def mullions(xs,z,h)=[rect(0.073,h,0.06,x,0.43,z) for x in xs]
+def louver(i)=box(1.27,0.046,0.027,at=(0,0.278,zc1-1.13+i*0.119))
+def shutter()= add([rect(1.32,2.49,0.07,0,0.33,zc1)]+[louver(i) for i in range(20)]+[rect(0.085,2.46,0.055,0,0.258,zc1)])
+_closed_shutter = shutter()
+def shutters(xs)=[_closed_shutter | move(x,0,0) for x in xs]
+def shutter_leaf(w,h)=add([box(0.045,0.056,h,at=(i*(w-0.045),0,0)) for i in range(2)]+[box(w,0.055,0.067,at=(w/2,0,(i-0.5)*(h-0.067))) for i in range(2)]+[box(w-0.035,0.047,(h-0.14)/20,at=(w/2,0,-h/2+0.07+i*(h-0.14)/18)) for i in range(19)])
+def shutter_pair(m,w,x,z,a)=add([m | rot(0,0,-a) | move(x-w/2,-0.075,z),m | rot(0,0,180+a) | move(x+w/2,-0.075,z)])
+def shutter_row(m,w,xs,z,a)=add([shutter_pair(m,w,x,z,a) for x in xs])
+def shutter_enabled(a)=1-ceil(max(0,min(1,-a)))
+_raised_shutter_leaf = shutter_leaf(0.655,2.50)
+_first_shutter_leaf = shutter_leaf(0.69,2.53)
+_second_shutter_leaf = shutter_leaf(0.59,2.03)
+_top_arch_shutter_leaf = shutter_leaf(0.585,1.52)
+_top_rect_shutter_leaf = shutter_leaf(0.585,2.13)
+def top_bay_shutters(x)=add([shutter_pair(_top_arch_shutter_leaf,1.2,x,zc4-0.30,top_floor_shutter_angle) for i in range(bay_arch(x))]+[shutter_pair(_top_rect_shutter_leaf,1.2,x,zc4,top_floor_shutter_angle) for i in range(1-bay_arch(x))])
+def top_shutters(xs)=add([top_bay_shutters(x) for x in xs])
+def configured_shutters(xs,lower)=[shutter_row(_raised_shutter_leaf,1.35,lower,zc1,raised_floor_shutter_angle) for i in range(shutter_enabled(raised_floor_shutter_angle))]+[shutter_row(_first_shutter_leaf,1.42,xs,zc2,first_floor_shutter_angle) for i in range(shutter_enabled(first_floor_shutter_angle))]+[shutter_row(_second_shutter_leaf,1.21,xs,zc3,second_floor_shutter_angle) for i in range(shutter_enabled(second_floor_shutter_angle))]+[top_shutters(xs) for i in range(shutter_enabled(top_floor_shutter_angle))]
+def grille(x)=add([box(0.033,0.04,0.93,at=(x+(i-3)*0.15,0.11,zc0)) for i in range(7)]+[box(1.03,0.04,0.037,at=(x,0.11,zc0+(i-1)*0.28)) for i in range(3)])
+
+def rusticated_block(w,x,z,h)=rect(w,h,0.095,x,-0.0475,z)
+def block_width(i,fase)=0.82+0.26*((i+fase)%2)
+rustication_height = raised_floor_height*equal_flag(rustication_levels,1)+(raised_floor_height+first_floor_height)*equal_flag(rustication_levels,2)+(z4-z1)*equal_flag(rustication_levels,3)
+block_count = round(rustication_height/((z4-z1)/32))
+block_pitch = rustication_height/max(1,block_count)
+def masonry_course(l,lato,fase,i)=rusticated_block(block_width(i,fase)+0.095,lato*(l/2-(block_width(i,fase)-0.095)/2),z1+block_pitch*(i+0.5),block_pitch-0.032)
+def corner_blocks(l,lato,fase)=[masonry_course(l,lato,fase,i) for i in range(block_count)]
+def pilasters(l,n)=[box(0.31,0.083,top_floor_height-0.47,at=(l*i/n-l/2,-0.0415,z4+top_floor_height/2)) for i in range(1,n)]+[box(0.43,0.083,top_floor_height-0.47,at=(-l/2+0.215,-0.0415,z4+top_floor_height/2)),box(0.43,0.083,top_floor_height-0.47,at=(l/2-0.215,-0.0415,z4+top_floor_height/2))]
+def brackets(l,n)=[box(0.23,cornice_projection*0.76,0.23,at=(l*(i+0.5)/n-l/2,-cornice_projection*0.38,z4+0.025)) for i in range(n)]
+def balcony(x,z,w,p)=rect(w,0.19,p,x,-p/2,z)
+def balustrade(x,z,w,p,n)=add([box(w,0.16,0.13,at=(x,-p+0.10,z+0.94)),box(w,0.15,0.12,at=(x,-p+0.10,z+0.15))]+[box(0.105,0.105,0.70,at=(x+(i-(n-1)/2)*w/n,-p+0.10,z+0.53)) for i in range(n)]+[box(0.15,p,0.13,at=(x+(i-0.5)*(w-0.15),-p/2,z+0.94)) for i in range(2)]+[box(0.15,0.16,0.76,at=(x+(i-0.5)*(w-0.15),-p+0.10,z+0.53)) for i in range(2)])
+def railing(x,z,w,p)=add([box(w,0.044,0.036,at=(x,-p+0.035,z+k)) for k in [0.19,0.88]]+[box(0.027,0.027,0.78,at=(x+(i-(ceil(w/0.145)-1)/2)*w/ceil(w/0.145),-p+0.035,z+0.49)) for i in range(ceil(w/0.145))]+[box(0.04,p,0.036,at=(x+(i-0.5)*(w-0.04),-p/2,z+0.88)) for i in range(2)])
+balcony_z = zc2-1.46
+small_balcony_z = zc4-1.22
+def balcony_brackets(xs)=[box(0.26,balcony_projection*0.66,0.44,at=(x,-balcony_projection*0.33,balcony_z-0.26)) for x in xs]
+
+def joints(l)=[box(l+0.03,0.085,0.027,at=(0,0.012,z1+i*0.42)) for i in range(1,1+10*min(1,base_type))]
+def entrance_profile(w,h,d,x,y,z)=profile(w,h,d,x,y,z,entrance_arch)
+def keystone()=rect(0.28,0.25,trim_projection+0.15,0,-(trim_projection+0.15)/2,entrance_height+0.115)
+def portal()=entrance_profile(entrance_width+0.47,entrance_height+0.24,trim_projection+0.08,0,-(trim_projection+0.08)/2,(entrance_height+0.24)/2) | cut(entrance_profile(entrance_width,entrance_height+0.06,trim_projection+0.28,0,-(trim_projection+0.08)/2,entrance_height/2-0.03))
+def entrance_opening()=entrance_profile(entrance_width,entrance_height+0.06,0.93,0,0.07,entrance_height/2-0.03)
+def wood()=add([entrance_profile(entrance_width-0.02,entrance_height-0.04,0.13,0,0.35,entrance_height/2)]+[rect(0.82,1.12,0.045,(i-0.5)*1.02,0.274,0.80) for i in range(2)]+[rect(0.82,1.30,0.045,(i-0.5)*1.02,0.274,2.19) for i in range(2)])
+def wall(l,d)=box(l,d,z5,z0=0) | move(0,d/2,0)
+def course_joints(l,j)=add([box(0.025,0.085,0.393,at=((i+(j%2)*0.5)*1.21-l/2,0.012,z1+(j-0.5)*0.42)) for i in range(1,ceil(l/1.21))])
+def first_floor_band(l,i)=box(l+0.03,0.085,0.027,at=(0,0.012,z2+i*first_floor_height/11))
+def first_floor_joint(l,i,j)=box(0.025,0.085,first_floor_height/11-0.027,at=((i+(j%2)*0.5)*1.21-l/2,0.012,z2+(j-0.5)*first_floor_height/11))
+def first_floor_joints(l,j)=add([first_floor_joint(l,i,j) for i in range(1,ceil(l/1.21))])
+def wall_pattern(l)=joints(l)+[course_joints(l,j) for j in range(2,2+9*equal_flag(base_type,2))]+[first_floor_band(l,i) for i in range(1,1+10*first_floor_bands*min(1,base_type))]+[first_floor_joints(l,j) for j in range(2,2+9*first_floor_bands*equal_flag(base_type,2))]
+def front_wall(l,n,d)=wall(l,d) | cut(openings(bays(n,l),lower_bays(n,l))+wall_pattern(l)+[entrance_opening()])
+def side_wall(p,n)=wall(p,facade_thickness) | cut(openings(bays(n,p),bays(n,p))+wall_pattern(p))
+def corner_backing(l,p,v)=box(l-v*facade_thickness,p-facade_thickness,z5,z0=0) | move(v*facade_thickness/2,(p+facade_thickness)/2,0)
+def massing(l,p,n,nf,v,vol)=add([front_wall(l,n,facade_thickness)]+[return_side(side_wall(p,nf),l,p) for i in range(v)]+[corner_backing(l,p,v) for i in range(vol)])
+def band(l,p,h,z)=rect(l,h,p,0,-p/2,z)
+include_cornice = 1
+band_profiles = [(0.16,0.14,z2),(0.16,0.14,z3),(0.093,0.17,z2-0.125),(0.093,0.17,z3-0.125),(0.25,0.16,z5-0.26),(0.35,0.15,z5)]
+cornice_profiles = [(0.19,0.15,z4-0.18),(cornice_projection,0.15,z4+0.19),(cornice_projection*0.78,0.14,z4+0.09)]
+def horizontal_bands(l)=add([band(l,a,h,z) for (a,h,z) in band_profiles]+[lod_cornice(l,depth,0) for i in range(include_cornice)])
+def corner_band(l,f,a,h,z)=extrude2d([(-l/2-a,-a),(l/2,-a),(l/2,0),(-l/2,0),(-l/2,f),(-l/2-a,f)],z-h/2,z+h/2)
+def lod_cornice(l,p,v)=add([add([band(l,a,h,z) for (a,h,z) in cornice_profiles]) for i in range(1-v)]+[add([corner_band(l,p,a,h,z) for (a,h,z) in cornice_profiles]) for i in range(v)])
+def corner_bands(l,f)=add([corner_band(l,f,a,h,z) for (a,h,z) in band_profiles]+[lod_cornice(l,f,1) for i in range(include_cornice)])
+def corner_dentil(l)=box(0.13,0.13,0.09,at=(-l/2-cornice_projection*0.80,-cornice_projection*0.80,z4+0.10))
+def balcony_width(l,n)=l-l/n+1.82
+def stone_balcony(x,w,n)=add([balcony(x,balcony_z,w,balcony_projection)]+[balustrade(x,balcony_z,w,balcony_projection,n) for i in range(1-first_floor_iron_railing)])
+def individual_balconies(xs)=add([stone_balcony(x,1.98,9) for x in xs])
+def first_floor_balconies(l,n)=[stone_balcony(0,balcony_width(l,n),n*12) for i in range(equal_flag(first_floor_balcony_type,1))]+[individual_balconies(bays(n,l)) for i in range(equal_flag(first_floor_balcony_type,2))]+[add(balcony_brackets(bays(n,l))) for i in range(min(1,first_floor_balcony_type))]
+def individual_railings(xs)=add([railing(x,balcony_z,1.98,balcony_projection) for x in xs])
+def first_floor_railings(l,n)=[railing(0,balcony_z,balcony_width(l,n),balcony_projection) for i in range(first_floor_iron_railing*equal_flag(first_floor_balcony_type,1))]+[individual_railings(bays(n,l)) for i in range(first_floor_iron_railing*equal_flag(first_floor_balcony_type,2))]
+def upper_details(l,n,densita)=[add(pilasters(l,n)) for i in range(top_floor_pilasters)]+brackets(l,n*densita*cornice_brackets)
+def terrace_span(l,n,k)=min(l,k*l/n+1.0)
+def corner_slab(l,b,f,d)=extrude2d([(-l/2-d,-d),(-l/2+b,-d),(-l/2+b,0),(-l/2,0),(-l/2,f),(-l/2-d,f)],balcony_z-0.095,balcony_z+0.095)
+def terrace_spindles(w,d,n)=[box(0.105,0.12,0.75,at=((i+0.5)*w/n-w/2,-d+0.10,balcony_z+0.525)) for i in range(n)]
+def railing_section(w,d)=add([box(w,0.16,0.13,at=(0,-d+0.10,balcony_z+0.94)),box(w,0.15,0.12,at=(0,-d+0.10,balcony_z+0.15))]+terrace_spindles(w,d,max(2,round(w/0.28))))
+def terrace_end(d)=add([box(0.15,d,0.13,at=(0,-d/2,balcony_z+0.94)),box(0.15,0.16,0.79,at=(0,-d+0.10,balcony_z+0.53))])
+def corner_pillar(l,d)=box(0.23,0.23,0.94,at=(-l/2-d+0.10,-d+0.10,balcony_z+0.51))
+def terrace_support(x,d)=box(0.34,d*0.78,0.34,at=(x,-d*0.39,balcony_z-0.245)) | bevel(vertical,0.055)
+def corner_bracket(l,d)=add([box(d*(0.39+0.22*i),0.32,0.15) | rot(0,0,45) | move(-l/2-d*(0.09+0.075*i),-d*(0.09+0.075*i),balcony_z-0.44+0.14*i) for i in range(3)])
+def measured_terrace(l,b,f,d)=add([corner_slab(l,b,f,d),railing_section(b+d-0.10,d) | move(-l/2+(b-d+0.10)/2,0,0),railing_section(f+d-0.10,d) | rot(0,0,-90) | move(-l/2,(f-d+0.10)/2,0),corner_pillar(l,d),corner_bracket(l,d),terrace_end(d) | move(-l/2+b-0.075,0,0),terrace_end(d) | rot(0,0,-90) | move(-l/2,f-0.075,0)]+[terrace_support(-l/2+b*(i+0.5)/4,d) for i in range(4)]+[terrace_support(-f*(i+0.5)/4,d) | rot(0,0,-90) | move(-l/2,0,0) for i in range(4)])
+def terrace(l,p,n,nf)=measured_terrace(l,terrace_span(l,n,terrace_front_bays),terrace_span(p,nf,terrace_side_bays),terrace_projection)
+def arch_point(r,a)=(r*cos(a),entrance_height-entrance_width/2+r*sin(a))
+def entrance_arch_stone(i)=extrude2d([arch_point(entrance_width/2+0.025,pi*(i+0.05)/9),arch_point(entrance_width/2+0.36,pi*(i+0.05)/9),arch_point(entrance_width/2+0.36,pi*(i+0.95)/9),arch_point(entrance_width/2+0.025,pi*(i+0.95)/9)],0,trim_projection+0.13) | rot(90,0,0)
+def panel(x)=add([box(1.33,0.075,0.28,at=(x,-0.0375,zc2-1.55)),box(1.11,0.09,0.16,at=(x,-0.055,zc2-1.55))])
+def first_floor_pillar(x)=add([box(0.25,0.095,first_floor_height-0.32,at=(x,-0.0475,(z2+z3)/2)),box(0.36,0.14,0.16,at=(x,-0.07,z2+0.20)),box(0.38,0.15,0.18,at=(x,-0.075,z3-0.24))])
+def facade_decoration(l,n)=[panel(l*(i+0.5)/n-l/2) for i in range(n*first_floor_panels)]+[first_floor_pillar(l*i/n-l/2) for i in range(1,1+(n-1)*first_floor_pilasters)]+[box(0.11,cornice_projection*0.37,0.09,at=(l*(i+0.5)/(n*12)-l/2,-cornice_projection*0.80,z4+0.10)) for i in range(n*12*cornice_dentils)]
+def lod_projections(l,p,n,nf,v)=add([lod_cornice(l,p,v)]+[add(first_floor_balconies(l,n)) for i in range((1-v*corner_terrace)*min(1,first_floor_balcony_type))]+[terrace(l,p,n,nf) for i in range(v*corner_terrace)]+[balcony(0,small_balcony_z,1.57,small_balcony_projection) for i in range(top_floor_small_balcony)])
+def lod_railings(l,n,v)=[add(first_floor_railings(l,n)) for i in range((1-v*corner_terrace)*first_floor_iron_railing*min(1,first_floor_balcony_type))]+[railing(0,small_balcony_z,1.57,small_balcony_projection) for i in range(top_floor_small_balcony)]
+def front_stonework(l,n,v)=moldings(bays(n,l),lower_bays(n,l))+upper_details(l,n,9)+facade_decoration(l,n)+[portal()]+[entrance_arch_stone(i) for i in range(9*entrance_arch_stones*entrance_arch)]+[add(first_floor_balconies(l,n)) for i in range((1-v*corner_terrace)*min(1,first_floor_balcony_type))]+[keystone() for i in range(entrance_keystone)]+[balcony(0,small_balcony_z,1.57,small_balcony_projection) for i in range(top_floor_small_balcony)]+[masonry_course(l,-1,0,i) for i in range(v*corner_rustication*block_count)]
+def side_stonework(p,n)=moldings(bays(n,p),bays(n,p))+upper_details(p,n,10)+facade_decoration(p,n)+[masonry_course(p,1,1,i) for i in range(corner_rustication*block_count)]
+def ornament(l,p,n,nf,v)=add(front_stonework(l,n,v)+[horizontal_bands(l) for i in range(1-v)]+[corner_bands(l,p) for i in range(v)]+[corner_dentil(l) for i in range(v*cornice_dentils)]+[return_side(add(side_stonework(p,nf)),l,p) for i in range(v)]+[terrace(l,p,n,nf) for i in range(v*corner_terrace)])
+def window_frames(xs,lower)=[add(shutters(lower)) for i in range(equal_flag(raised_floor_shutter_angle,-2))]+configured_shutters(xs,lower)+mullions(xs,zc2,2.53)+mullions(xs,zc3,2.03)+mullions(xs,zc4,2.13)+[grille(x) for x in lower]
+def ironwork(l,n,v)=add(window_frames(bays(n,l),lower_bays(n,l))+[railing(0,small_balcony_z,1.57,small_balcony_projection) for i in range(top_floor_small_balcony)]+[add(first_floor_railings(l,n)) for i in range((1-v*corner_terrace)*first_floor_iron_railing*min(1,first_floor_balcony_type))])
+def blank_wall(l,p,lato,q,h)=box(0.018,p,h-max(0,q),at=(lato*(l/2+0.009),p/2,(h+max(0,q))/2))
+def visible(q,h)=ceil(max(0,min(1,h-max(0,q))))
+def volume_cladding(l,p,v,vol,s,qs,qd)=[blank_wall(l,p,-1,qs,z5*s) for i in range(vol*(1-v)*visible(qs,z5*s))]+[blank_wall(l,p,1,qd,z5*s) for i in range(vol*visible(qd,z5*s))]
+def blank_side_visible(q,h)=ceil(max(0,min(1,q+1)))*visible(q,h)
+def blank_return(l,p,lato,q,h)=box(0.12,min(p,blank_return_depth)-0.04,h-q,at=(lato*(l/2-0.06),(min(p,blank_return_depth)+0.04)/2,(h+q)/2))
+def rear_return(l,p,q,h)=box(min(l,blank_return_depth)-0.04,0.12,h-q,at=(-l/2+(min(l,blank_return_depth)+0.04)/2,p-0.06,(h+q)/2))
+def infill(l,p,v,vol,s,qs,qd)=[blank_return(l,p,-1,qs,z5*s) for i in range(returns_above_neighbors*(1-vol)*(1-v)*blank_side_visible(qs,z5*s))]+[blank_return(l,p,1,qd,z5*s) for i in range(returns_above_neighbors*(1-vol)*blank_side_visible(qd,z5*s))]+[rear_return(l,p,side_rear_neighbor_height,z5*s) for i in range(returns_above_neighbors*(1-vol)*v*blank_side_visible(side_rear_neighbor_height,z5*s))]
+def exposed_walls(l,p,v,vol,s,qs,qd)=volume_cladding(l,p,v,vol,s,qs,qd)+infill(l,p,v,vol,s,qs,qd)
+def place(m,s,x,y,a)=m | scale(1,1,s) | rot(0,0,a) | move(x,y,0)
+def length(x0,y0,x1,y1)=sqrt((x1-x0)*(x1-x0)+(y1-y0)*(y1-y0))
+def along_segment(m,x0,y0,x1,y1,s)=m | scale(length(x0,y0,x1,y1)/13.5,1,s) | rot(0,0,deg(atan2(y1-y0,x1-x0))) | move((x0+x1)/2,(y0+y1)/2,0)
+s1 = 1.08
+s2 = 0.83
+s3 = 1.15
+demo_fronts = [(6.5,0,0,13,depth,3,2,1,0,1.08,-1,-1)]
+demo_volumes = [(6.75,0,0,13.5,10.2,3,2,1,1,s1,-1,z5*s2),(20.25,0,0,13.5,10.2,3,2,0,1,s2,z5*s1,z5*s3),(33.75,0,0,13.5,10.2,3,2,0,1,s3,z5*s2,-1)]
+def body_part(l,p,n,nf,v,vol)=massing(l,p,n,nf,v,vol)
+def finish_body(m)=m | mat("Plaster",color=plaster_color,roughness=0.86)
+def stone_part(l,p,n,nf,v)=add([ornament(l,p,n,nf,v)]+[stone_base_mesh(l,p,n,nf,v) for i in range(stone_base)])
+def finish_stone(m)=m | mat("Light stone",color=stone_color,roughness=0.78)
+def plinth_part(l,p,v)=add([band(l,0.065,0.24,0.12) for i in range(1-v)]+[corner_band(l,p,0.065,0.24,0.12) for i in range(v)])
+def glazing_part(l,p,n,nf,v)=add(glass(bays(n,l),lower_bays(n,l))+[return_side(add(glass(bays(nf,p),bays(nf,p))),l,p) for i in range(v)])
+def finish_glazing(m)=m | mat("Glass",color=(0.16,0.27,0.36),roughness=0.33)
+def metal_part(l,p,n,nf,v)=add([ironwork(l,n,v)]+[return_side(add(window_frames(bays(nf,p),bays(nf,p))),l,p) for i in range(v)])
+def finish_metal(m)=m | mat("Iron and shutters",color=(0.073,0.096,0.108),metallic=0.24,roughness=0.64)
+def entrance_part()=wood()
+def finish_entrance(m)=m | mat("Wood",color=(0.23,0.13,0.083),roughness=0.74)
+single = [(0,0,0,width,depth,front_bays,side_bays,left_side_visible,attached_volume,height_scale,left_neighbor_height,right_neighbor_height)]
+buildings = single
+active_path = []
+def base_skin(m,l)=m | intersect(box(l,0.036,z2,z0=0) | move(0,0.018,0)) | move(0,-0.036,0)
+def front_base(l,n)=base_skin(front_wall(l,n,facade_thickness),l)
+def side_base(p,n)=base_skin(side_wall(p,n),p)
+def stone_base_mesh(l,p,n,nf,v)=add([front_base(l,n)]+[return_side(side_base(p,nf),l,p) for i in range(v)]+[box(0.036,0.036,z2,z0=0) | move(-l/2-0.018,-0.018,0) for i in range(v)])
+def edge(l,p,v,vol,s,qs,qd)=add([plinth_part(l,p,v) | scale(1,1,s)]+exposed_walls(l,p,v,vol,s,qs,qd))
+active_series = min(1,len(active_path))
+def replicate(m)=add([along_segment(m,x0,y0,x1,y1,s) for (x0,y0,x1,y1,s) in active_path])
+_prototype_body = [replicate(front_wall(13.5,3,facade_thickness)) for i in range(active_series)]
+_prototype_stone = [replicate(stone_part(13.5,depth,3,side_bays,0)) for i in range(active_series)]
+_prototype_plinth = [replicate(band(13.5,0.065,0.24,0.12)) for i in range(active_series)]
+_prototype_glazing = [replicate(add(glass(bays(3,13.5),lower_bays(3,13.5)))) for i in range(active_series)]
+_prototype_metal = [replicate(ironwork(13.5,3,0)) for i in range(active_series)]
+_prototype_entrance = [replicate(wood()) for i in range(active_series)]
+
+body = finish_body(add([place(body_part(l,p,n,nf,v,vol),s,x,y,a) for (x,y,a,l,p,n,nf,v,vol,s,qs,qd) in buildings]+_prototype_body))
+stone = finish_stone(add([place(stone_part(l,p,n,nf,v),s,x,y,a) for (x,y,a,l,p,n,nf,v,vol,s,qs,qd) in buildings]+_prototype_stone))
+plinth = add([place(edge(l,p,v,vol,s,qs,qd),1,x,y,a) for (x,y,a,l,p,n,nf,v,vol,s,qs,qd) in buildings]+_prototype_plinth) | mat("Gray plaster and base",color=blank_wall_color,roughness=0.88)
+glazing = finish_glazing(add([place(glazing_part(l,p,n,nf,v),s,x,y,a) for (x,y,a,l,p,n,nf,v,vol,s,qs,qd) in buildings]+_prototype_glazing))
+metal = finish_metal(add([place(metal_part(l,p,n,nf,v),s,x,y,a) for (x,y,a,l,p,n,nf,v,vol,s,qs,qd) in buildings]+_prototype_metal))
+entrance = finish_entrance(add([place(entrance_part(),s,x,y,a) for (x,y,a,l,p,n,nf,v,vol,s,qs,qd) in buildings]+_prototype_entrance))

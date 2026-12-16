@@ -1,0 +1,14 @@
+dist/*
+!dist/sculta-building-addon.zip
+__pycache__/
+*.py[cod]
+*.blend
+*.blend1
+*.glb
+*.png
+*.zip
+!dist/sculta-building-addon.zip
+.DS_Store
+.env
+.env.*
+node_modules/
