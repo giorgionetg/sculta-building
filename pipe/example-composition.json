@@ -1,0 +1,47 @@
+{
+  "style": "roman-umbertine",
+  "facades": [
+    {
+      "id": "base",
+      "points": [[0,0],[20,0],[20,9]],
+      "z": 0,
+      "height": 4.5,
+      "level": 0,
+      "segments": {
+        "0": {
+          "openings": [
+            {"center":3,"width":1.5,"height":2.5,"sill":0.8},
+            {"center":10,"width":2.5,"height":3.8,"sill":0.1,"shape":"round_arch","kind":"door","arch_stones":true},
+            {"center":17,"width":1.5,"height":2.5,"sill":0.8}
+          ],
+          "rustication":[{"course_height":0.45,"block_widths":[1.8,0.9]}]
+        },
+        "1": {"composition":{"bays":2,"band":false}}
+      },
+      "classic_cornice": true
+    },
+    {
+      "id":"nobile",
+      "points":[[0,0],[20,0],[20,9]],
+      "z":4.5,
+      "height":4.2,
+      "level":1,
+      "segments":{
+        "0":{"composition":{"bays":4,"decoration":"triangular_pediment","shutters":true}},
+        "1":{"composition":{"bays":2,"decoration":"curved_pediment","shutters":true}}
+      }
+    },
+    {
+      "id":"upper",
+      "points":[[0,0],[20,0],[20,9]],
+      "z":8.7,
+      "height":3.8,
+      "level":2,
+      "segments":{
+        "0":{"composition":{"spacing":4.1,"shutters":true}},
+        "1":{"composition":{"spacing":4.1,"shutters":true}}
+      },
+      "classic_cornice":true
+    }
+  ]
+}

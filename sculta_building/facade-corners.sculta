@@ -1,0 +1,26 @@
+# Convex left-turn circular corners. Radius is measured at the outer wall face.
+def corner_turn(a,b,c)=atan2((px(b)-px(a))*(py(c)-py(b))-(py(b)-py(a))*(px(c)-px(b)),dot_turn(a,b,c))
+def corner_start(a,b,c,r)=advance(b,-r*tan(corner_turn(a,b,c)/2),bearing(a,b))
+def corner_end(a,b,c,r)=advance(b,r*tan(corner_turn(a,b,c)/2),bearing(b,c))
+def corner_center(a,b,c,r)=advance(corner_start(a,b,c,r),r,bearing(a,b)+90)
+# The center, start bearing and sweep are bound once by the bridge.
+def corner_point(center,angle,sweep,r,d,t)=advance(center,r+d,angle+sweep*t)
+def corner_strip(center,angle,sweep,r,out,inside,z,h)=slab([corner_point(center,angle,sweep,r,out,j/20) for j in range(21)]+[corner_point(center,angle,sweep,r,inside,(20-j)/20) for j in range(21)],z,h)
+def corner_section(center,angle,sweep,r,out,inside,z,h,t0,t1)=slab([corner_point(center,angle,sweep,r,out,t0+(t1-t0)*j/4) for j in range(5)]+[corner_point(center,angle,sweep,r,inside,t1-(t1-t0)*j/4) for j in range(5)],z,h)
+def corner_place(m,center,angle,sweep,r,t)=m | rot(0,0,angle+90+sweep*t) | move(px(corner_point(center,angle,sweep,r,0,t)),py(corner_point(center,angle,sweep,r,0,t)),0)
+def corner_cornice(center,angle,sweep,r,z,h,p,brackets)=add([
+    corner_strip(center,angle,sweep,r,0.19,0,z+h-0.52,0.15),
+    corner_strip(center,angle,sweep,r,p,0,z+h-0.15,0.15),
+    corner_strip(center,angle,sweep,r,p*0.78,0,z+h-0.31,0.14)
+]+[corner_place(box(0.105,p*0.29,0.12,at=(0,-p*0.68,z+h-0.42)),center,angle,sweep,r,(j+0.5)/max(1,floor(r*rad(sweep)/0.22))) for j in range(max(1,floor(r*rad(sweep)/0.22)))]+[corner_place(cornice_console(0,z+h-0.88,p),center,angle,sweep,r,(j+0.5)/max(1,floor(r*rad(sweep)/0.54))) for j in range(max(1,floor(r*rad(sweep)/0.54))*brackets)])
+def corner_courses(center,angle,sweep,r,z,h,course,p,joint)=add([corner_strip(center,angle,sweep,r,p,0,z+j*course+joint/2,min(course,h-j*course)-joint) for j in range(floor(h/course))])
+def corner_panels(center,angle,sweep,r,z,h,p,joint,width)=add([corner_section(center,angle,sweep,r,p,0,z,h,j/max(1,floor(r*rad(sweep)/width)),(j+1)/max(1,floor(r*rad(sweep)/width))-joint/max(0.01,r*rad(sweep))) for j in range(max(1,floor(r*rad(sweep)/width)))])
+def corner_band(center,angle,sweep,r,z,h,p)=corner_strip(center,angle,sweep,r,p,0,z,h)
+def corner_classic(center,angle,sweep,r,z,h,p)=add([
+    corner_strip(center,angle,sweep,r,p*0.55,0,z+h-0.42,0.10),
+    corner_strip(center,angle,sweep,r,p*0.82,0,z+h-0.23,0.10),
+    corner_strip(center,angle,sweep,r,p*1.35,0,z+h-0.13,0.13)
+])
+def corner_historic_band(center,angle,sweep,r,z,h,level,sill,offset,p,double)=add([
+    corner_strip(center,angle,sweep,r,p,0,z+historic_band_top(level,h,sill,offset)-0.10,0.10)
+]+[corner_strip(center,angle,sweep,r,p*0.65,0,z+historic_band_top(level,h,sill,offset)-0.20,0.10) for j in range(double)])

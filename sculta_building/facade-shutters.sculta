@@ -1,0 +1,21 @@
+# Hinged shutters. Local leaf extends along +X from its hinge.
+# Angles are measured from closed (0) to folded against the wall (180).
+def shutter_slat(w,z)=box(w-0.085,0.038,0.065) | rot(18,0,0) | move(w/2,-0.025,z)
+def shutter_leaf_panel(w,h)=add([
+    box(0.055,0.065,h,at=(0.0275,0,h/2)),
+    box(0.055,0.065,h,at=(w-0.0275,0,h/2)),
+    box(w,0.065,0.075,at=(w/2,0,0.0375)),
+    box(w,0.065,0.075,at=(w/2,0,h-0.0375)),
+    box(w,0.065,0.065,at=(w/2,0,h/2))
+]+[shutter_slat(w,0.12+(h-0.24)*(j+0.5)/max(1,floor((h-0.24)/0.105))) for j in range(max(1,floor((h-0.24)/0.105)))])
+def hinged_shutter(c,w,h,s,z,left,right)=add([
+    shutter_leaf_panel(w/2+0.025,h) | rot(0,0,-left) | move(c-w/2-0.025,-0.14,z+s),
+    shutter_leaf_panel(w/2+0.025,h) | rot(0,0,180+right) | move(c+w/2+0.025,-0.14,z+s)
+])
+# Deterministic independent state for each leaf. 0 closed, 35–110 ajar, 160–180 open.
+def shutter_hash(c,z,seed,side)=sin(c*12.9898+z*78.233+seed*37.719+side*19.19)*43758.5453
+def shutter_random(c,z,seed,side)=shutter_hash(c,z,seed,side)-floor(shutter_hash(c,z,seed,side))
+def shutter_step(v)=ceil(max(0,min(1,v)))
+def shutter_angle(c,z,seed,side)=shutter_step(shutter_random(c,z,seed,side)-0.22)*(35+75*shutter_random(c,z,seed,side))*(1-shutter_step(shutter_random(c,z,seed,side)-0.45))+shutter_step(shutter_random(c,z,seed,side)-0.45)*(160+20*shutter_random(c,z,seed,side))
+def shutter_variation(c,w,h,s,z,seed)=hinged_shutter(c,w,h,s,z,shutter_angle(c,z+s,seed,0),shutter_angle(c,z+s,seed,1))
+def shutters(c,w,h,s,z)=hinged_shutter(c,w,h,s,z,180,180)

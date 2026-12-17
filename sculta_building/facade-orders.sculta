@@ -1,0 +1,18 @@
+# Pilasters, capitals, window crowns and repeating friezes.
+def stone_rosette(x,z,r,p)=profile([(x+r*(0.78+0.22*cos(8*2*pi*j/32))*cos(2*pi*j/32),z+r*(0.78+0.22*cos(8*2*pi*j/32))*sin(2*pi*j/32)) for j in range(32)],-p-0.045,-p+0.01)
+def flute_shaft(x,z,h,w,p)=cut_safe(panel(x-w/2,x+w/2,z,z+h,-p,0),[cyl(w/28,h+0.02,z0=z-0.01) | move(x+(j-2)*w/6,-p+0.008,0) for j in range(5)])
+def order_capital(x,z,w,p,ornate)=add([
+    panel(x-w*0.65,x+w*0.65,z,z+0.10,-p*1.25,0),
+    panel(x-w*0.76,x+w*0.76,z+0.10,z+0.18,-p*1.5,0),
+    panel(x-w*0.84,x+w*0.84,z+0.18,z+0.25,-p*1.65,0)
+]+[stone_rosette(x+(2*j-1)*w*0.42,z+0.055,w*0.17,p*1.3) for j in range(2*ornate)])
+def order_pilaster(x,z,h,w,p,fluted,ornate)=add([
+    panel(x-w*0.75,x+w*0.75,z,z+0.12,-p*1.4,0),
+    panel(x-w*0.62,x+w*0.62,z+0.12,z+0.24,-p*1.15,0),
+    order_capital(x,z+h-0.25,w,p,ornate)
+]+[flute_shaft(x,z+0.24,h-0.49,w,p) for j in range(fluted)]+[panel(x-w/2,x+w/2,z+0.24,z+h-0.25,-p,0) for j in range(1-fluted)])
+def carved_frieze(L,ms,me,l,r,z,h,p,kind,spacing)=add([
+    strip(l,r,-p,0,z,h,L,ms,me),
+    strip(l,r,-p*1.22,0,z+h-0.045,0.045,L,ms,me)
+]+[stone_rosette(l+(r-l)*(j+0.5)/max(1,floor((r-l)/spacing)),z+h/2,min(h*0.31,spacing*0.28),p) for j in range(max(1,floor((r-l)/spacing))*eq(kind,1))]+[profile([(l+(r-l)*(j+0.5)/max(1,floor((r-l)/spacing))-h*0.22,z+h/2),(l+(r-l)*(j+0.5)/max(1,floor((r-l)/spacing)),z+h*0.80),(l+(r-l)*(j+0.5)/max(1,floor((r-l)/spacing))+h*0.22,z+h/2),(l+(r-l)*(j+0.5)/max(1,floor((r-l)/spacing)),z+h*0.20)],-p-0.035,-p+0.01) for j in range(max(1,floor((r-l)/spacing))*eq(kind,2))])
+def window_crown(x,z,w,rise,kind)=add([pediment_lip(x,w,z)]+[pediment(x,w,z+0.045,rise,eq(kind,1)+2*(eq(kind,2)+eq(kind,3))) for j in range(positive(kind))]+[stone_rosette(x,z+rise*0.42,min(rise*0.36,0.16),0.23) for j in range(eq(kind,3))])

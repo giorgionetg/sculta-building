@@ -1,0 +1,201 @@
+# Modular facade recipe. All geometry is in this Sculta file.
+# Coordinates in meters. Local +Y points into the facade.
+units("m")
+
+# Style 0 is Roman Umbertine, style 1 is contemporary.
+def style_wall(s)=(0.75-0.03*s,0.43+0.30*s,0.29+0.42*s)
+def style_trim(s)=(0.86-0.46*s,0.79-0.36*s,0.67-0.22*s)
+def style_width(s)=0.16-0.10*s
+def style_projection(s)=0.22-0.16*s
+
+# Geometry utilities
+def eq(a,b)=1-ceil(min(1,abs(a-b)))
+def positive(a)=ceil(min(1,max(0,a)))
+def px(p)=sum([x for (x,y) in [p]])
+def py(p)=sum([y for (x,y) in [p]])
+def dist(a,b)=sqrt(pow(px(b)-px(a),2)+pow(py(b)-py(a),2))
+def bearing(a,b)=deg(atan2(py(b)-py(a),px(b)-px(a)))
+def advance(a,l,t)=(px(a)+l*cos(rad(t)),py(a)+l*sin(rad(t)))
+def heading(base,turns)=base+sum([(180-a)*s for (a,s) in turns])
+def walk(a,base,legs)=(px(a)+sum([l*cos(rad(heading(base,t))) for (l,t) in legs]),py(a)+sum([l*sin(rad(heading(base,t))) for (l,t) in legs]))
+def dot_turn(a,b,c)=(px(b)-px(a))*(px(c)-px(b))+(py(b)-py(a))*(py(c)-py(b))
+def shift(a,b,c)=((px(b)-px(a))*(py(c)-py(b))-(py(b)-py(a))*(px(c)-px(b)))/max(0.000001,dist(a,b)*dist(b,c)+dot_turn(a,b,c))
+def place(m,a,b)=m | rot(0,0,bearing(a,b)) | move(px(a),py(a),0)
+def slab(poly,z,h)=extrude2d(poly,z,z+h)
+def profile(poly,outer,inner)=extrude2d(poly,-inner,-outer) | rot(90,0,0)
+def rect2(l,r,b,t)=[(l,b),(r,b),(r,t),(l,t)]
+def panel(l,r,b,t,outer,inner)=profile(rect2(l,r,b,t),outer,inner)
+def cut_safe(m,tools)=m | cut([box(1,1,1,at=(0,0,-1000000))]+tools)
+def strip(l,r,outer,inner,z,h,L,ms,me)=slab([(l+eq(l,0)*ms*outer,outer),(r+eq(r,L)*me*outer,outer),(r+eq(r,L)*me*inner,inner),(l+eq(l,0)*ms*inner,inner)],z,h)
+def front_shift(p,a,b)=shift(p,a,b)
+def end_shift(a,b,n)=-shift(a,b,n)
+
+# Openings and surrounds
+def arc_radius(w,rise)=(w*w/4+rise*rise)/(2*rise)
+def arch_arc(c,b,h,rise,R,theta)=[(c+R*cos(theta+(pi-2*theta)*i/12),b+h-R+R*sin(theta+(pi-2*theta)*i/12)) for i in range(13)]
+def arch_poly(c,w,h,b,rise)=[(c-w/2,b),(c+w/2,b)]+arch_arc(c,b,h,rise,arc_radius(w,rise),atan2(arc_radius(w,rise)-rise,w/2))
+def opening_shape(c,w,h,b,shape,rise,d0,d1)=add([panel(c-w/2,c+w/2,b,b+h,d0,d1) for i in range(eq(shape,0))]+[profile(arch_poly(c,w,h,b,max(0.001,rise)),d0,d1) for i in range(positive(shape))])
+def arch_rise(w,shape,rise)=rise*(1-eq(shape,1))+w/2*eq(shape,1)
+def opening_tool(c,w,h,s,shape,rise,th,z)=opening_shape(c,w,h,z+s,shape,arch_rise(w,shape,rise),-0.03,th+0.03)
+def window_pane(c,w,h,s,shape,rise,th,z)=opening_shape(c,w,h,z+s,shape,arch_rise(w,shape,rise),th*0.75,th*0.75+0.035)
+# Dark glazing behind basement security grilles.
+def basement_color()=(0.018,0.023,0.028)
+def basement_pane(c,w,h,s,shape,rise,th,z)=window_pane(c,w,h,s,shape,rise,th,z)
+def frame(c,w,h,s,shape,rise,th,z,t)=cut_safe(opening_shape(c,w+2*t,h+t,z+s,shape,arch_rise(w,shape,rise)+t,-0.10,0),[opening_shape(c,w,h+0.01,s+z-0.01,shape,arch_rise(w,shape,rise),-0.12,0.02)])
+def sill(c,w,s,z,t)=box(w+2*t,0.24,0.09,at=(c,-0.12,z+s-0.045))
+def pediment(c,w,b,rise,kind)=add([profile([(c-w/2,b),(c+w/2,b),(c,b+rise)],-0.19,-0.01) for i in range(eq(kind,1))]+[profile([(c-w/2,b),(c+w/2,b)]+[(c+w/2*cos(pi*j/20),b+rise*sin(pi*j/20)) for j in range(1,20)],-0.19,-0.01) for i in range(eq(kind,2))])
+def key_stone(c,b)=profile([(c-0.10,b-0.06),(c+0.10,b-0.06),(c+0.16,b+0.22),(c-0.16,b+0.22)],-0.16,-0.10)
+
+# Optional historic facade details
+def dentils(L,z,h,p)=add([box(0.13,p*0.70,0.13,at=(L*(j+0.5)/max(1,floor(L/0.38)),-p*0.46,z+h-0.185)) for j in range(max(1,floor(L/0.38)))])
+def voussoir(c,w,s,h,z,j,n)=profile([(c+(w/2+0.03)*cos(pi*(j+0.06)/n),z+s+h-w/2+(w/2+0.03)*sin(pi*(j+0.06)/n)),(c+(w/2+0.28)*cos(pi*(j+0.06)/n),z+s+h-w/2+(w/2+0.28)*sin(pi*(j+0.06)/n)),(c+(w/2+0.28)*cos(pi*(j+0.94)/n),z+s+h-w/2+(w/2+0.28)*sin(pi*(j+0.94)/n)),(c+(w/2+0.03)*cos(pi*(j+0.94)/n),z+s+h-w/2+(w/2+0.03)*sin(pi*(j+0.94)/n))],-0.23,-0.10)
+def arch_stones(c,w,h,s,z)=add([voussoir(c,w,s,h,z,j,9) for j in range(9)])
+def pediment_lip(c,w,b)=box(w+0.20,0.29,0.095,at=(c,-0.14,b))
+def classic_cornice(L,ms,me,z,h,p)=add([strip(0,L,-p*0.55,0,z+h-0.42,0.10,L,ms,me),strip(0,L,-p*0.82,0,z+h-0.23,0.10,L,ms,me),strip(0,L,-p*1.35,0,z+h-0.13,0.13,L,ms,me),dentils(L,z,h,p*1.15)])
+# Original cornice profiles, measured from the top of the facade.
+# Cornice brackets descend below the fascia, where their stepped profile is visible.
+def cornice_console(x,z,p)=add([
+    box(0.23,p*0.82,0.12,at=(x,-p*0.41,z+0.30)),
+    box(0.20,p*0.66,0.12,at=(x,-p*0.33,z+0.18)),
+    box(0.16,p*0.46,0.12,at=(x,-p*0.23,z+0.06)),
+    box(0.25,p*0.86,0.07,at=(x,-p*0.43,z+0.38))
+])
+def cornice_dentils(L,z,p)=add([box(0.105,p*0.29,0.12,at=(L*(j+0.5)/max(1,floor(L/0.22)),-p*0.68,z-0.42)) for j in range(max(1,floor(L/0.22)))])
+def original_cornice(L,ms,me,z,h,p,brackets)=add([
+    strip(0,L,-0.19,0,z+h-0.52,0.15,L,ms,me),
+    strip(0,L,-p,0,z+h-0.15,0.15,L,ms,me),
+    strip(0,L,-p*0.78,0,z+h-0.31,0.14,L,ms,me),
+    cornice_dentils(L,z+h,p)
+]+[cornice_console(L*(j+0.5)/max(1,floor(L/0.54)),z+h-0.88,p) for j in range(max(1,floor(L/0.54))*brackets)])
+# Regular stone panels at street level. Openings use the same local datum.
+def shift_openings(op,d)=[(c,w,h,s+d,sh,r,k,dc,pr,key,bal,par) for (c,w,h,s,sh,r,k,dc,pr,key,bal,par) in op]
+def plinth_panels(L,ms,me,z,h,w,p,joint,op,tw)=rust_zone(0,L,z,h,h,[(w,[])],w,p,joint,L,ms,me,op,z,tw)
+def pilaster(x,z,h,w)=add([panel(x-w/2,x+w/2,z+0.28,z+h-0.42,-0.13,0),panel(x-w*0.72,x+w*0.72,z+0.05,z+0.22,-0.19,0),panel(x-w*0.64,x+w*0.64,z+0.22,z+0.34,-0.16,0),panel(x-w*0.72,x+w*0.72,z+h-0.43,z+h-0.25,-0.20,0),panel(x-w*0.80,x+w*0.80,z+h-0.25,z+h-0.15,-0.23,0)])
+# Structural storeys. Levels are indexed from the ground floor.
+def storey_z(i,base,ground,upper)=base+min(1,i)*ground+max(0,i-1)*upper
+def storey_h(i,ground,upper)=ground*(1-min(1,i))+upper*min(1,i)
+# Variable structural levels supplied by Blender. Heights are floor-to-floor.
+def storey_z_list(i,base,levels)=base+sum([h*positive(i-j) for (j,h) in levels])
+def storey_h_list(i,levels)=sum([h*eq(i,j) for (j,h) in levels])
+# Optional horizontal transition at the base or top of a storey.
+def transition_single(L,ms,me,z,h,at,p)=strip(0,L,-p,0,z+h*at-0.12,0.12,L,ms,me)
+def transition_double(L,ms,me,z,h,at,p,gap)=add([strip(0,L,-p*0.72,0,z+h*at-0.22,0.12,L,ms,me),strip(0,L,-p,0,z+h*at+gap-0.10,0.10,L,ms,me)])
+# Compositional protocol. All dimensions are measured from the structural floor.
+# Negative overrides select the style defaults.
+def layout_value(v,d)=v*positive(v)+d*(1-positive(v))
+def layout_count(L,style,n,spacing)=max(1,floor(layout_value(n,floor(L/layout_value(spacing,4.1-0.5*style)+0.5))+0.5))
+def layout_ratio(style,v)=layout_value(v,0.34+0.14*style)
+def layout_band_z(style,h,v)=min(h*0.52,layout_value(v,1.25-0.55*style))
+def layout_sill_z(style,h,band,v)=min(h*0.62,max(band+0.22,layout_value(v,1.52-0.52*style)))
+def layout_head(style,h,v)=min(h*0.35,layout_value(v,0.75-0.20*style))
+def layout_open(L,h,n,style,ratio,sill,head,band,shape,decor,rise,j)=((j+0.5)*L/n,min(1.65,L/n*layout_ratio(style,ratio)),h-layout_sill_z(style,h,layout_band_z(style,h,band),sill)-layout_head(style,h,head),layout_sill_z(style,h,layout_band_z(style,h,band),sill),shape,min(1.65,L/n*layout_ratio(style,ratio))*0.25,0,decor,layout_value(rise,0.42),0,0,0)
+def layout_band(L,ms,me,z,h,style,offset,p)=add([strip(0,L,-p*0.55,0,z+layout_band_z(style,h,offset)-0.16,0.08,L,ms,me),strip(0,L,-p,0,z+layout_band_z(style,h,offset)-0.08,0.08,L,ms,me)])
+# Historic vertical composition. Structural floor and decorative band are independent.
+# Level 0 is the raised ground floor. Explicit overrides are distances from floor.
+def historic_sill(level,h,v)=min(h*0.40,layout_value(v,0.88+0.12*eq(level,1)-0.10*positive(level-2)))
+def historic_band_top(level,h,sill,offset)=max(0.10,min(historic_sill(level,h,sill)-0.12,layout_value(offset,historic_sill(level,h,sill)-0.20)))
+def historic_head(level,h,v,decor)=max(0.16,layout_value(v,0.58+0.20*positive(decor)))
+def historic_open(L,h,n,level,sill,head,shape,decor,rise,j)=((j+0.5)*L/n,min(umbertine_width(level),L/n*0.45),max(0.01,min(umbertine_height(level),h-historic_sill(level,h,sill)-historic_head(level,h,head,decor))),historic_sill(level,h,sill),shape,min(umbertine_width(level),L/n*0.45)*0.25,0,decor,layout_value(rise,0.42),0,0,0)
+# Reserve the cornice depth plus a visible plaster margin above the window.
+def historic_cornice_head(head,decor)=max(1.30,layout_value(head,1.90+0.20*positive(decor)))
+# The top storey may need a taller wall to preserve the measured clear opening,
+# the plaster margin and the full cornice. Structural floor levels remain fixed.
+def roof_opening_height(h,s,wh)=max(h,s+wh+historic_cornice_head(-1,0))
+def historic_roof_height(level,h,sill,head,decor)=max(h,historic_sill(level,h,sill)+umbertine_height(level)+historic_cornice_head(head,decor))
+def historic_open_cornice(L,h,n,level,sill,head,shape,decor,rise,j)=historic_open(L,h,n,level,sill,historic_cornice_head(head,decor),shape,decor,rise,j)
+def historic_band(L,ms,me,z,h,level,sill,offset,p,double)=add([strip(0,L,-p,0,z+historic_band_top(level,h,sill,offset)-0.10,0.10,L,ms,me)]+[strip(0,L,-p*0.65,0,z+historic_band_top(level,h,sill,offset)-0.20,0.10,L,ms,me) for j in range(double)])
+# Roman Umbertine opening profiles. Dimensions are clear wall openings in meters.
+# Level -1 is the basement, 0 the raised ground floor.
+def umbertine_width(level)=1.13*eq(level,-1)+1.35*eq(level,0)+1.42*eq(level,1)+1.21*eq(level,2)+1.20*positive(level-2)
+def umbertine_height(level)=0.99*eq(level,-1)+2.52*eq(level,0)+2.55*eq(level,1)+2.05*eq(level,2)+2.16*positive(level-2)
+def profile_sill(level,style,h,sill,band)=min(max(0,h-min(umbertine_height(level),max(0.01,h-0.70))-0.70),layout_sill_z(style,h,layout_band_z(style,h,band),sill))
+def profile_band_z(level,style,h,sill,band)=max(0.12,min(layout_band_z(style,h,band),profile_sill(level,style,h,sill,band)-0.12))
+def profile_open(L,h,n,style,level,sill,band,shape,decor,rise,j)=((j+0.5)*L/n,min(umbertine_width(level),L/n*0.45),min(umbertine_height(level),max(0.01,h-0.70)),profile_sill(level,style,h,sill,band),shape,min(umbertine_width(level),L/n*0.45)*0.25,0,decor,layout_value(rise,0.42),0,0,0)
+def profile_layout_band(L,ms,me,z,h,style,level,sill,offset,p)=add([strip(0,L,-p*0.55,0,z+profile_band_z(level,style,h,sill,offset)-0.16,0.08,L,ms,me),strip(0,L,-p,0,z+profile_band_z(level,style,h,sill,offset)-0.08,0.08,L,ms,me)])
+def basement_profile_open(L,h,count,j,margin)=((margin+(j+0.5)*(L-2*margin)/max(1,count)),min(umbertine_width(-1),(L-2*margin)/max(1,count)*0.7),min(umbertine_height(-1),h*0.9),max(0,(h-min(umbertine_height(-1),h*0.9))/2),0,0,0,0,0,0,0,0)
+def basement_profile_ops(L,h,count,ms,me,th)=[basement_profile_open(L,h,count,j,basement_margin(ms,me,th)) for j in range(count)]
+def basement_profile_grilles(L,h,count,ms,me,th,z)=add([grille(c,w,oh,s,z,th) for (c,w,oh,s,sh,r,k,d,pr,key,bal,par) in basement_profile_ops(L,h,count,ms,me,th)])
+# Street entrances continue through the basement to street grade.
+# Keep plaster between the entrance surround and the upper horizontal band.
+def entrance_margin()=0.55
+def entrance_clearance(op,h,t,band_depth)=[(c,w,min(oh,max(0.01,h-band_depth-entrance_margin()-max(t*1.7,0.28)-s))*k+oh*(1-k),s,sh,r,k,d,pr,key,bal,par) for (c,w,oh,s,sh,r,k,d,pr,key,bal,par) in op]
+def street_ops(op)=[(c,w,h+s*k,s*(1-k),sh,r,k,d,pr,key,bal,par) for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in op]
+def entry_below(doors,bh)=[(c,w,bh+0.02,0,0,0,1,0,0,0,0,0) for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in doors]
+def entry_frames(op,bh)=[(c,w,h+bh*k,s+bh*(1-k),sh,r,k,d,pr,key,bal,par) for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in op]
+def street_door_pane(c,w,h,s,sh,r,th,z,bh)=opening_shape(c,w,h+s+bh,z-bh,sh,arch_rise(w,sh,r),th*0.75,th*0.75+0.035)
+def entry_handle(c,z,th)=box(0.045,0.12,0.27,at=(c+0.18,th*0.75-0.04,z+1.15))
+def base_center(L,count,j,margin)=margin+(j+0.5)*(L-2*margin)/max(1,count)
+def base_clear(c,w,doors)=1-positive(sum([positive((w+dw)/2+0.12-abs(c-dc)) for (dc,dw,dh,ds,dsh,dr,dk,dd,dp,dkey,db,dpar) in doors]))
+# Shared vertical axes for all storeys and basement openings.
+def axis_center(L,n,j)=(j+0.5)*L/n
+def axis_basement_open(L,n,j,h,profile)=((j+0.5)*L/n,min(L/n*0.45,1.13*profile+1.25*(1-profile)),min(h*0.9,0.99*profile+0.75*(1-profile)),(h-min(h*0.9,0.99*profile+0.75*(1-profile)))/2,0,0,0,0,0,0,0,0)
+# Inward offsets use the interior (left) of the directed facade.
+def offset_endpoint(p,a,b,d)=advance(p,d,bearing(a,b)+90)
+def offset_corner(a,b,c,d)=advance(offset_endpoint(b,a,b,d),-d*shift(a,b,c),bearing(a,b))
+def guard_edge(a,b,z,kind)=place(rail_front(dist(a,b),z,kind),a,b)
+# Wall and material-independent architectural modules
+def wall_part(L,ms,me,z,h,th,op)=cut_safe(strip(0,L,0,th,z,h,L,ms,me),[opening_tool(c,w,oh,s,sh,r,th,z) for (c,w,oh,s,sh,r,k,d,pr,key,bal,par) in op])
+def cornice(L,ms,me,z,h,p)=strip(0,L,-p,0,z+h-0.12,0.12,L,ms,me)
+def frames(op,th,z,t)= [frame(c,w,h,s,sh,r,th,z,t*(1+0.7*k)) for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in op]+[sill(c,w,s,z,t*(1+0.7*k)) for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in op]
+def decoration(c,w,h,s,sh,r,k,d,pr,key,bal,par,z,t)=add([pediment(c,w+2*t+0.24,z+s+h+t+0.03,pr,d) for i in range(positive(d))]+[pediment_lip(c,w+2*t+0.24,z+s+h+t+0.03) for i in range(positive(d))]+[key_stone(c,z+s+h) for i in range(key)])
+
+# Balconies and parapets. 0 iron, 1 stone balustrade, 2 solid masonry, 3 none.
+def rail_front(w,z,kind)=add([box(w,0.045,0.045,at=(w/2,0,z+0.9625)) for i in range(eq(kind,0))]+[box(0.028,0.028,0.94,at=(w*(j+0.5)/max(1,ceil(w/0.18)),0,z+0.47)) for j in range(ceil(w/0.18)*eq(kind,0))]+[box(w,0.17,0.82,at=(w/2,0,z+0.41)) for i in range(eq(kind,2))]+[box(w,0.24,0.10,at=(w/2,0,z+0.87)) for i in range(eq(kind,2))]+[stone_rail(w,z) for i in range(eq(kind,1))])
+def stone_post(x,z)=turned_baluster(x,z)
+def stone_rail(w,z)=add([box(w,0.20,0.13,at=(w/2,0,z+0.065)),box(w,0.24,0.12,at=(w/2,0,z+0.87))]+[stone_post(w*(j+0.5)/max(1,floor(w/0.28)),z) for j in range(max(1,floor(w/0.28)))])
+def balcony(c,w,s,z,p,par)=add([box(w+0.8,p,0.17,at=(c,-p/2,z+s-0.175))]+[rail_front(w+0.8,z+s-0.09,par) | move(c-(w+0.8)/2,-p+0.05,0) for i in range(1-eq(par,3))]+[rail_front(p-0.10,z+s-0.09,par) | rot(0,0,90) | move(c+side*(w+0.8)/2,-p+0.05,0) for side in [-1,1]])
+
+def balcony_slab(c,w,s,z,p)=box(w+0.8,p,0.17,at=(c,-p/2,z+s-0.175))
+def balcony_guard(c,w,s,z,p,par)=add([rail_front(w+0.8,z+s-0.09,par) | move(c-(w+0.8)/2,-p+0.05,0)]+[rail_front(p-0.10,z+s-0.09,par) | rot(0,0,90) | move(c+side*(w+0.8)/2,-p+0.05,0) for side in [-1,1]])
+# Rustication: block dimensions, coursing, and corner quoins
+def tint(col,t)=(min(1,sum([r for (r,g,b) in [col]])*t),min(1,sum([g for (r,g,b) in [col]])*t),min(1,sum([b for (r,g,b) in [col]])*t))
+def relief_block(l,r,b,t,p,L,ms,me)=strip(l,r,-p,0,b,t-b,L,ms,me)
+def trim_tool(c,w,h,s,sh,r,z,t)=opening_shape(c,w+2*t,h+t+0.09,z+s-0.09,sh,arch_rise(w,sh,r)+t,-1,0.02)
+def rust_block(l,r,b,t,p,L,ms,me,op,z,tw)=relief_block(l,r,b,t,p,L,ms,me)
+def relief_cut(m,op,z,tw)=cut_safe(m,[trim_tool(c,w,h,s,sh,ar,z,tw*(1+0.7*k)) for (c,w,h,s,sh,ar,k,d,pr,key,bal,par) in op])
+def rust_piece(l,r,b,t,p,L,ms,me)=extrude2d([(l-eq(l,0)*ms*p,-p),(r-eq(r,L)*me*p,-p),(r,0),(l,0)],b,t)
+def rust_row(l,r,b,t,p,L,ms,me,widths,period,phase,joint)=add([add([rust_piece(max(l,l+j*period+sum(pre)-phase),min(r,l+j*period+sum(pre)+w-phase-joint),b,t,p,L,ms,me) for j in range(max(1,ceil((r-l+phase-sum(pre))/period)))]) for (w,pre) in widths])
+def rust_zone(l,r,b,h,course,widths,period,p,joint,L,ms,me,op,z,tw)=relief_cut(add([rust_row(l,r,b+row*course+joint/2,min(b+h,b+(row+1)*course-joint/2),p,L,ms,me,widths,period,eq(row%2,1)*sum([w*eq(len(pre),0) for (w,pre) in widths])/2,joint) for row in range(ceil(h/course))]),op,z,tw)
+# Leave space for alternating corner stones in the same courses.
+def rust_quoin_zone(l,r,b,h,course,widths,period,p,joint,L,ms,me,op,z,tw,qs,qe,ql,qshort)=relief_cut(add([rust_row(l+eq(l,0)*qs*(ql*eq(row%2,0)+qshort*eq(row%2,1)),r-eq(r,L)*qe*(qshort*eq(row%2,0)+ql*eq(row%2,1)),b+row*course+joint/2,min(b+h,b+(row+1)*course-joint/2),p,L,ms,me,widths,period,eq(row%2,1)*sum([w*eq(len(pre),0) for (w,pre) in widths])/2,joint) for row in range(ceil(h/course))]),op,z,tw)
+def quoin_row(L,ms,me,z,b,t,p,wl,wr,qs,qe,op,tw)=add([rust_block(0,wl,b,t,p,L,ms,me,op,z,tw) for j in range(qs)]+[rust_block(L-wr,L,b,t,p,L,ms,me,op,z,tw) for j in range(qe)])
+def quoins(L,ms,me,z,h,course,long,short,p,joint,qs,qe,op,tw)=relief_cut(add([quoin_row(L,ms,me,z,z+j*course+joint/2,min(z+h,z+(j+1)*course-joint/2),p,long*eq(j%2,0)+short*eq(j%2,1),short*eq(j%2,0)+long*eq(j%2,1),qs,qe,op,tw) for j in range(ceil(h/course))]),op,z,tw)
+def vertical_band(L,ms,me,z,l,r,b,h,course,p,joint,op,tw)=add([rust_block(l,r,b+j*max(course,h*eq(course,0))+joint/2,min(b+h,b+(j+1)*max(course,h*eq(course,0))-joint/2),p,L,ms,me,op,z,tw) for j in range(ceil(h/max(course,h*eq(course,0))))])
+
+# Basement at the facade plane, with security grilles.
+def auto_open(L,h,count,j) = ((j+0.5)*L/max(1,count),min(1.35,L/max(1,count)*0.5),min(2.4,h*0.60),h*0.18,0,0,0,0,0,0,0,0)
+def basement_open(L,h,count,j,margin)=((margin+(j+0.5)*(L-2*margin)/max(1,count)),min(1.25,(L-2*margin)/max(1,count)*0.55),min(0.75,h*0.52),h*0.22,0,0,0,0,0,0,0,0)
+def basement_margin(ms,me,th)=max(0,max(ms*th,-me*th))+0.03
+def basement_ops(L,h,count,ms,me,th)=[basement_open(L,h,count,j,basement_margin(ms,me,th)) for j in range(count)]
+def grille(c,w,h,s,z,th)=add([box(min(0.028,w/12,h/8),0.025,h,at=(c-w/2+w*j/6,th*0.38,z+s+h/2)) for j in range(1,6)]+[box(w,0.025,min(0.028,w/12,h/8),at=(c,th*0.38-0.025,z+s+h*f)) for f in [0.25,0.75]])
+def basement_grilles(L,h,count,ms,me,th,z)=add([grille(basement_margin(ms,me,th)+(j+0.5)*(L-2*basement_margin(ms,me,th))/max(1,count),min(1.25,(L-2*basement_margin(ms,me,th))/max(1,count)*0.55),min(0.75,h*0.52),h*0.22,z,th) for j in range(count)])
+
+# Terrace links connect corresponding facade edges.
+def deck(a,b,c,d,z,h)=slab([(px(a),py(a)),(px(b),py(b)),(px(c),py(c)),(px(d),py(d))],z-h,h)
+def projected_deck(L,z,depth)=slab([(0,-depth),(L,-depth),(L,0),(0,0)],z-0.18,0.18)
+def terrace_piece(l,r,depth,z,h)=slab([(l,-depth),(r,-depth),(r,0),(l,0)],z-h,h)
+def terrace_guard(l,r,depth,z,kind)=add([rail_front(r-l,z,kind) | move(l,-depth+0.05,0)]+[rail_front(depth-0.10,z,kind) | rot(0,0,90) | move(x,-depth+0.05,0) for x in [l,r]])
+# Terrace edges follow the same miter as the adjoining facade segments.
+def terrace_join_slab(l,r,depth,z,h,L,ms,me)=strip(l,r,-depth,0,z-h,h,L,ms,me)
+def terrace_outer_start(l,depth,L,ms)=(l-eq(l,0)*ms*depth,-depth)
+def terrace_outer_end(r,depth,L,me)=(r-eq(r,L)*me*depth,-depth)
+def terrace_join_guard(l,r,depth,z,kind,L,ms,me,gs,ge)=add([place(rail_front(dist(terrace_outer_start(l,depth,L,ms),terrace_outer_end(r,depth,L,me)),z,kind),terrace_outer_start(l,depth,L,ms),terrace_outer_end(r,depth,L,me))]+[place(rail_front(dist(terrace_outer_start(l,depth,L,ms),(l,0)),z,kind),terrace_outer_start(l,depth,L,ms),(l,0)) for i in range(gs)]+[place(rail_front(dist((r,0),terrace_outer_end(r,depth,L,me)),z,kind),(r,0),terrace_outer_end(r,depth,L,me)) for i in range(ge)])
+def projected_guard(L,z,depth,kind)=rail_front(L,z,kind) | move(0,-depth+0.05,0)
+
+# The parameter/output section below is the only section replaced by the bridge.
+# This small example makes the recipe directly executable in Sculta.
+_L=12
+_th=0.45
+_wall_color=(0.75,0.43,0.29)
+_trim_color=(0.86,0.79,0.67)
+_a=(0,0)
+_b=(12,0)
+_op=[(3,1.5,2.4,0.7,1,0,0,1,0.3,0,0,0),(8,2.4,3.7,0.1,1,0,1,0,0,1,0,0)]
+wall=place(wall_part(_L,0,0,0,4.6,_th,_op),_a,_b) | mat("Plaster",color=_wall_color,roughness=0.86)
+trim=place(add([cornice(_L,0,0,0,4.6,0.22)]+frames(_op,_th,0,0.16)+[decoration(8,2.4,3.7,0.1,1,0,1,0,0,1,0,0,0,0.16)]),_a,_b) | mat("Stone",color=_trim_color,roughness=0.8)
+glass=place(window_pane(3,1.5,2.4,0.7,1,0,_th,0),_a,_b) | mat("Glass",color=(0.16,0.27,0.36),roughness=0.33)
+wood=place(window_pane(8,2.4,3.7,0.1,1,0,_th,0),_a,_b) | mat("Wood",color=(0.23,0.13,0.083),roughness=0.74)
+relief=place(quoins(_L,0,0,0,4.4,0.42,0.95,0.55,0.09,0.025,1,1,_op,0.16),_a,_b) | mat("Rustication",color=tint(_wall_color,0.85),roughness=0.86)
+
+# The adapter replaces only this parameter and output section.
+_segments = []

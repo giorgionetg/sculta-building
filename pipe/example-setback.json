@@ -1,0 +1,129 @@
+{
+  "style": "roman-umbertine",
+  "axis_grids": {
+    "front": {
+      "bays": 5
+    },
+    "side": {
+      "bays": 3
+    }
+  },
+  "facades": [
+    {
+      "id": "ground",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          12
+        ]
+      ],
+      "z": 0,
+      "height": 5,
+      "level": 0,
+      "transition": {
+        "kind": "double"
+      },
+      "segments": {
+        "0": {
+          "axis_grid": "front",
+          "openings": [
+            {
+              "axis": 0,
+              "width": 1.35,
+              "height": 2.52,
+              "sill": 1,
+              "kind": "window",
+              "shape": "rectangular"
+            },
+            {
+              "axis": 1,
+              "width": 1.35,
+              "height": 2.52,
+              "sill": 1,
+              "kind": "window",
+              "shape": "rectangular"
+            },
+            {
+              "axis": 2,
+              "width": 2.4,
+              "height": 4.1,
+              "sill": 0,
+              "kind": "door",
+              "shape": "round_arch"
+            },
+            {
+              "axis": 3,
+              "width": 1.35,
+              "height": 2.52,
+              "sill": 1,
+              "kind": "window",
+              "shape": "rectangular"
+            },
+            {
+              "axis": 4,
+              "width": 1.35,
+              "height": 2.52,
+              "sill": 1,
+              "kind": "window",
+              "shape": "rectangular"
+            }
+          ]
+        },
+        "1": {
+          "axis_grid": "side"
+        }
+      }
+    },
+    {
+      "id": "upper",
+      "setback": {
+        "from": "ground",
+        "setback_depth": 3,
+        "thickness": 0.18,
+        "parapet": "stone_balustrade"
+      },
+      "z": 5.18,
+      "height": 4.2,
+      "level": 1,
+      "segments": {
+        "0": {
+          "axis_grid": "front",
+          "composition": {
+            "decoration": "curved_pediment",
+            "shutters": true
+          }
+        },
+        "1": {
+          "axis_grid": "side",
+          "composition": {
+            "shutters": true
+          }
+        }
+      }
+    },
+    {
+      "id": "top",
+      "align_to": "upper",
+      "z": 9.38,
+      "height": 3.8,
+      "level": 2,
+      "classic_cornice": true,
+      "segments": {
+        "0": {
+          "axis_grid": "front"
+        },
+        "1": {
+          "axis_grid": "side"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# Turned stone balusters and balcony supports.
+def turned_baluster(x,z)=add([
+    box(0.17,0.17,0.10,at=(x,0,z+0.18)),
+    cyl(0.057,0.13,z0=z+0.22) | move(x,0,0),
+    cyl(0.082,0.12,z0=z+0.34) | move(x,0,0),
+    cyl(0.094,0.12,z0=z+0.45) | move(x,0,0),
+    cyl(0.072,0.11,z0=z+0.56) | move(x,0,0),
+    cyl(0.048,0.12,z0=z+0.66) | move(x,0,0),
+    box(0.15,0.15,0.10,at=(x,0,z+0.76))
+])
+def balcony_support(x,z,p)=add([
+    box(0.25,p*0.82,0.12,at=(x,-p*0.41,z-0.06)),
+    box(0.22,p*0.65,0.15,at=(x,-p*0.325,z-0.18)),
+    box(0.19,p*0.43,0.17,at=(x,-p*0.215,z-0.33)),
+    box(0.16,p*0.24,0.14,at=(x,-p*0.12,z-0.47))
+])
+def balcony_supports(c,w,s,z,p)=add([balcony_support(c+side*w*0.43,z+s-0.26,p) for side in [-1,1]])

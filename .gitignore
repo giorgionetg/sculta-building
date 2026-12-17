@@ -12,3 +12,6 @@ __pycache__/
 .env
 .env.*
 node_modules/
+
+# Local facade generations
+/tmp/

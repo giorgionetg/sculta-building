@@ -1,0 +1,30 @@
+{
+  "style": "roman-umbertine",
+  "shutter_seed": 42,
+  "facades": [
+    {
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ]
+      ],
+      "z": 0,
+      "height": 4.5,
+      "segments": {
+        "0": {
+          "composition": {
+            "bays": 5,
+            "shutters": true,
+            "vertical_layout": "historic"
+          }
+        }
+      },
+      "level": 1
+    }
+  ]
+}

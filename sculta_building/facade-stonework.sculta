@@ -1,0 +1,10 @@
+# Rustication profiles and radial stonework.
+def bossed_zone(l,r,b,h,course,widths,period,p,joint,L,ms,me,op,z,tw)=add([
+    rust_zone(l,r,b,h,course,widths,period,p*0.70,joint,L,ms,me,op,z,tw),
+    rust_zone(l,r,b,h,course,widths,period,p,joint*2.8,L,ms,me,op,z,tw)
+])
+def radial_surround(c,w,h,s,z)=add([arch_stones(c,w,h,s,z),key_stone(c,z+s+h)])
+def bossed_quoin_zone(l,r,b,h,course,widths,period,p,joint,L,ms,me,op,z,tw,qs,qe,ql,qshort)=add([
+    rust_quoin_zone(l,r,b,h,course,widths,period,p*0.70,joint,L,ms,me,op,z,tw,qs,qe,ql,qshort),
+    rust_quoin_zone(l,r,b,h,course,widths,period,p,joint*2.8,L,ms,me,op,z,tw,qs,qe,ql,qshort)
+])

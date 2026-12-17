@@ -1,0 +1,174 @@
+{
+  "style": "roman-umbertine",
+  "storeys": {
+    "base_z": 1.5,
+    "ground_height": 5.2,
+    "upper_height": 4.0
+  },
+  "facades": [
+    {
+      "id": "ground",
+      "level": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          9
+        ]
+      ],
+      "classic_cornice": false,
+      "transition": {
+        "kind": "double",
+        "at": "top",
+        "gap": 0.24,
+        "projection": 0.32
+      },
+      "segments": {
+        "0": {
+          "openings": [
+            {
+              "axis": 0,
+              "width": 1.35,
+              "height": 2.52,
+              "sill": 1.0
+            },
+            {
+              "axis": 1,
+              "width": 1.35,
+              "height": 2.52,
+              "sill": 1.0
+            },
+            {
+              "axis": 2,
+              "width": 2.6,
+              "height": 4.3,
+              "sill": 0.05,
+              "shape": "round_arch",
+              "kind": "door",
+              "arch_stones": true
+            },
+            {
+              "axis": 3,
+              "width": 1.35,
+              "height": 2.52,
+              "sill": 1.0
+            },
+            {
+              "axis": 4,
+              "width": 1.35,
+              "height": 2.52,
+              "sill": 1.0
+            }
+          ],
+          "rustication": [
+            {
+              "course_height": 0.48,
+              "block_widths": [
+                1.9,
+                1.0
+              ],
+              "projection": 0.12
+            }
+          ],
+          "axis_grid": "front"
+        },
+        "1": {
+          "composition": {
+            "band": false,
+            "sill": 1.0,
+            "headroom": 0.8
+          },
+          "axis_grid": "side"
+        }
+      },
+      "basement": {
+        "height": 1.5,
+        "grilles": true,
+        "opening_profile": "roman-umbertine"
+      }
+    },
+    {
+      "id": "nobile",
+      "level": 1,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          9
+        ]
+      ],
+      "segments": {
+        "0": {
+          "composition": {
+            "decoration": "triangular_pediment",
+            "shutters": true
+          },
+          "axis_grid": "front"
+        },
+        "1": {
+          "composition": {
+            "decoration": "curved_pediment",
+            "shutters": true
+          },
+          "axis_grid": "side"
+        }
+      }
+    },
+    {
+      "id": "upper",
+      "level": 2,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          9
+        ]
+      ],
+      "classic_cornice": true,
+      "segments": {
+        "0": {
+          "composition": {
+            "shutters": true
+          },
+          "axis_grid": "front"
+        },
+        "1": {
+          "composition": {
+            "shutters": true,
+            "shape": "round_arch"
+          },
+          "axis_grid": "side"
+        }
+      }
+    }
+  ],
+  "axis_grids": {
+    "front": {
+      "bays": 5
+    },
+    "side": {
+      "bays": 2
+    }
+  }
+}

@@ -19,6 +19,7 @@ from tempfile import TemporaryDirectory
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
+from . import facade
 from .bake import LOD, LOD_MID, SOURCE, generate_lod, show_lod
 from .perimeter import cross, difference, generate, set_parameters, import_model
 
@@ -299,6 +300,32 @@ class SCULTA_OT_json(ScultaOperation, bpy.types.Operator, ImportHelper):
         return self.run_safely(context, action)
 
 
+class SCULTA_OT_facade_json(ScultaOperation, bpy.types.Operator, ImportHelper):
+    bl_idname = "sculta.facade_json"
+    bl_label = "Generate facade from JSON"
+    filename_ext = ".json"
+    filter_glob: StringProperty(default="*.json", options={"HIDDEN"})
+
+    def execute(self, context):
+        def action():
+            config = json.loads(Path(self.filepath).read_text(encoding="utf-8"))
+            parts = facade.generate(config)
+            with TemporaryDirectory(prefix="sculta-facade-") as temp:
+                directory = Path(temp)
+                compile_jobs(context, directory, [
+                    {"id":name, "code":code} for name,code in parts.items()
+                ])
+                root = bpy.data.objects.new("Sculta Facade", None)
+                context.collection.objects.link(root)
+                for name in parts:
+                    component = import_single(directory / (name + ".glb"), name)
+                    component.parent = root
+            root.location = context.scene.cursor.location
+            root["sculta_facade_config"] = json.dumps(config)
+            select_object(context, root)
+        return self.run_safely(context, action)
+
+
 class SCULTA_OT_load(ScultaOperation, bpy.types.Operator):
     bl_idname = "sculta.load"
     bl_label = "Load building settings"
@@ -533,6 +560,9 @@ class SCULTA_PT_panel(bpy.types.Panel):
         box.operator("sculta.outline")
         box.operator("sculta.block")
         box.operator("sculta.perimeter_json")
+        box = layout.box()
+        box.label(text="Facade")
+        box.operator("sculta.facade_json")
         building = active_building(context)
         if building:
             layout.label(text=f"Selected building seed: {building['seed']}")
@@ -556,7 +586,7 @@ class SCULTA_PT_panel(bpy.types.Panel):
 
 
 CLASSES = (SCULTA_Preferences,SCULTA_Settings,SCULTA_OT_building,SCULTA_OT_outline,
-           SCULTA_OT_block,SCULTA_OT_json,SCULTA_OT_load,SCULTA_OT_regenerate,SCULTA_OT_mid_lod,SCULTA_OT_lod,SCULTA_OT_show_lod,SCULTA_OT_export_lod,SCULTA_PT_panel)
+           SCULTA_OT_block,SCULTA_OT_json,SCULTA_OT_facade_json,SCULTA_OT_load,SCULTA_OT_regenerate,SCULTA_OT_mid_lod,SCULTA_OT_lod,SCULTA_OT_show_lod,SCULTA_OT_export_lod,SCULTA_PT_panel)
 
 
 def register():

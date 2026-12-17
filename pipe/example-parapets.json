@@ -1,0 +1,19 @@
+{
+  "style": "roman-umbertine",
+  "wall_thickness": 0.45,
+  "facades": [
+    {
+      "id": "parapets",
+      "points": [[0,0],[18,0]],
+      "z": 0,
+      "height": 4.2,
+      "segments": {
+        "0": {"openings": [
+          {"center":3,"width":2,"height":3,"sill":0.5,"balcony":1,"parapet":"iron"},
+          {"center":9,"width":2,"height":3,"sill":0.5,"balcony":1,"parapet":"stone_balustrade"},
+          {"center":15,"width":2,"height":3,"sill":0.5,"balcony":1,"parapet":"solid_masonry"}
+        ]}
+      }
+    }
+  ]
+}
