@@ -217,3 +217,45 @@ success. If an error occurs, retain the previous result.
 - [Sculta contract schema](../../pipe/facade-contract.schema.json)
 - [OSM building:levels](https://wiki.openstreetmap.org/wiki/Key:building:levels)
 - [OSM Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/S3DB)
+
+## Shared section grids
+
+Version 1 optionally accepts a building-level `composition_grids` array.
+Each entry has a unique persistent `id`, a `facade_id`, a directed
+`start` and `end` in metres along that facade, and a `layout` using the
+Sculta composition options. Each bound span must match one section on
+every floor within 0.000001 m. Section IDs may differ between floors.
+Opening centers and manual axis positions are measured from the section
+start. The translator applies the facade offset through the section
+geometry. Other facades and unbound sections retain their settings.
+
+For a 20 m facade split at 8 m, add this field to the building model and
+provide matching sections on each floor.
+
+```json
+{
+  "composition_grids": [
+    {
+      "id": "west",
+      "facade_id": "facade-1",
+      "start": 0,
+      "end": 8,
+      "layout": {"mode": "manual", "positions": [3]}
+    },
+    {
+      "id": "east",
+      "facade_id": "facade-1",
+      "start": 8,
+      "end": 20,
+      "layout": {"mode": "manual", "positions": [4, 9]}
+    }
+  ]
+}
+```
+
+The resulting facade distances are 3, 12 and 17 m. Changing the second
+layout to `[4, 10]` puts its second axis at 18 m. An explicit opening
+can refer to a zero-based `axis` to follow that change. A `center`
+must already match an axis within the snap tolerance unless
+`snap_explicit` is enabled. Explicit empty opening lists remain empty.
+Automatic mode preserves explicit ground-floor centers by default.

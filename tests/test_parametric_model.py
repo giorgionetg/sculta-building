@@ -2,6 +2,7 @@ import ast
 import copy
 import json
 import math
+import re
 from pathlib import Path
 import sys
 import unittest
@@ -14,6 +15,17 @@ import parametric_model as model
 def example():
     doc = (ROOT / "docs/proposals/parametric-model.md").read_text()
     return json.loads(doc.split("```json\n", 1)[1].split("```", 1)[0])
+
+
+def recipe_centers(source, level, section):
+    def binding(name):
+        return next(line.split("=", 1)[1] for line in source.splitlines() if line.startswith(name+"="))
+    axes = dict(ast.literal_eval(binding(f"_p{level}axes{section}")))
+    openings = binding(f"_p{level}opraw{section}")
+    def position(match):
+        return str(axes[int(match.group(1))])
+    openings = re.sub(rf"axis_position\(_p{level}axes{section},(\d+)\)", position, openings)
+    return [o[0] for o in ast.literal_eval(openings)]
 
 
 class ParametricModelTest(unittest.TestCase):
@@ -111,6 +123,124 @@ class ParametricModelTest(unittest.TestCase):
                                  if line.startswith(f"_p0glass{start}="))
             self.assertEqual(ast.literal_eval(glass_binding.split("=", 1)[1]),
                              first if start == 0 else second)
+
+    def test_shared_section_grids(self):
+        data = example()
+        data["floors"] = data["floors"][:2]
+        facade = data["facades"][0]
+        facade["floor_details"] = []
+        for floor in data["floors"][:2]:
+            fid = floor["id"]
+            facade["floor_details"].append({"floor_id": fid, "sections": [
+                {"id": fid+"-a", "start": 0, "end": 8, "openings": [
+                    {"center": 3, "width": 1.5, "height": 2}]},
+                {"id": fid+"-b", "start": 8, "end": 20, "openings": [
+                    {"center": 4, "width": 1.5, "height": 2},
+                    {"axis": 1, "width": 1.5, "height": 2}]}]})
+        data["composition_grids"] = [
+            {"id": "west", "facade_id": facade["id"], "start": 0, "end": 8,
+             "layout": {"mode": "manual", "positions": [3]}},
+            {"id": "east", "facade_id": facade["id"], "start": 8, "end": 20,
+             "layout": {"mode": "manual", "positions": [4, 9]}}]
+        original = copy.deepcopy(data)
+        before = model.translate(data)
+        recipes = model.generate_recipes(data)
+        self.assertEqual(data, original)
+        self.assertEqual(before, model.translate(data))
+        for path in before[facade["id"]]["facades"][:2]:
+            self.assertEqual(path["segments"]["0"]["axis_grid"], "west")
+            self.assertEqual(path["segments"]["1"]["axis_grid"], "east")
+            self.assertEqual([o["axis"] for o in path["segments"]["1"]["openings"]], [0, 1])
+        for level in range(2):
+            source = recipes[facade["id"]][f"glass_{level}"]
+            self.assertEqual(recipe_centers(source, level, 0), [3])
+            self.assertEqual([8+x for x in recipe_centers(source, level, 1)], [12, 17])
+        data["composition_grids"][1]["layout"]["positions"] = [4, 10]
+        after = model.translate(data)
+        changed_recipes = model.generate_recipes(data)
+        self.assertEqual(before["facade-2"], after["facade-2"])
+        self.assertEqual(recipes["facade-2"], changed_recipes["facade-2"])
+        self.assertEqual(before[facade["id"]]["facades"][0]["segments"]["0"],
+                         after[facade["id"]]["facades"][0]["segments"]["0"])
+        self.assertEqual(before[facade["id"]]["axis_grids"]["west"],
+                         after[facade["id"]]["axis_grids"]["west"])
+        self.assertEqual(after[facade["id"]]["axis_grids"]["east"]["positions"], [4, 10])
+        for level in range(2):
+            source = changed_recipes[facade["id"]][f"glass_{level}"]
+            self.assertEqual([8+x for x in recipe_centers(source, level, 1)], [12, 18])
+
+    def test_section_grid_modes_and_errors(self):
+        def fixture():
+            data = example()
+            data["floors"] = data["floors"][:2]
+            details = []
+            for floor in data["floors"]:
+                details.append({"floor_id": floor["id"], "sections": [
+                    {"id": floor["id"]+"-a", "start": 0, "end": 8, "openings": [
+                        {"center": 3, "width": 1.5, "height": 2, "kind": "door", "sill": .1}]},
+                    {"id": floor["id"]+"-b", "start": 8, "end": 20, "openings": []}]})
+            data["facades"][0]["floor_details"] = details
+            data["composition_grids"] = [
+                {"id": "a", "facade_id": "facade-1", "start": 0, "end": 8,
+                 "layout": {"mode": "auto"}},
+                {"id": "b", "facade_id": "facade-1", "start": 8, "end": 20,
+                 "layout": {"mode": "count", "count": 2}}]
+            return data
+        data = fixture()
+        original = copy.deepcopy(data)
+        config = model.translate(data)["facade-1"]
+        self.assertEqual(config["axis_grids"]["a"]["positions"], [3])
+        self.assertEqual(config["axis_grids"]["b"]["bays"], 2)
+        self.assertEqual(config["facades"][0]["segments"]["0"]["openings"][0]["kind"], "door")
+        self.assertEqual(config["facades"][1]["segments"]["1"]["openings"], [])
+        self.assertTrue(model.generate_recipes(data)["facade-1"])
+        self.assertEqual(data, original)
+
+        cases = []
+        bad = fixture()
+        bad["composition_grids"][0]["end"] = 2
+        cases.append((bad, "grid a"))
+        bad = fixture()
+        bad["composition_grids"][0]["layout"] = {"mode": "manual", "positions": [3]}
+        bad["facades"][0]["floor_details"][1]["sections"][0]["openings"][0]["width"] = 5
+        cases.append((bad, "grid a, floor floor-2"))
+        bad = fixture()
+        bad["facades"][0]["floor_details"][1]["sections"][0]["end"] = 7
+        bad["facades"][0]["floor_details"][1]["sections"][1]["start"] = 7
+        cases.append((bad, "grid a, floor floor-2"))
+        bad = fixture()
+        bad["composition_grids"].append(copy.deepcopy(bad["composition_grids"][0]))
+        cases.append((bad, "duplicate"))
+        bad = fixture()
+        bad["composition_grids"][0]["facade_id"] = "missing"
+        cases.append((bad, "unknown facade"))
+        bad = fixture()
+        bad["composition_grids"][0]["layout"] = {"mode": "manual", "positions": [4]}
+        cases.append((bad, "off-grid"))
+        for bad, message in cases:
+            with self.subTest(message=message):
+                original = copy.deepcopy(bad)
+                with self.assertRaisesRegex(ValueError, message):
+                    model.translate(bad)
+                self.assertEqual(bad, original)
+        bad = fixture()
+        bad["composition_grids"][0]["layout"] = {"mode": "manual", "positions": [3, 5.5]}
+        bad["facades"][0]["floor_details"][1]["sections"][0]["openings"] = [
+            {"axis": 0, "width": 2.2, "height": 2, "kind": "door", "sill": .1},
+            {"axis": 1, "width": 2.2, "height": 2}]
+        with self.assertRaisesRegex(ValueError, "grid a, floor floor-2.*pier"):
+            model.translate(bad)
+        bad = fixture()
+        bad["composition_grids"][0]["layout"] = {"mode": "manual", "positions": [4], "snap_explicit": True}
+        bad["facades"][0]["floor_details"][1]["sections"][0]["openings"][0]["center"] = 8.5
+        with self.assertRaisesRegex(ValueError, "section boundary"):
+            model.translate(bad)
+        data = fixture()
+        data["composition_grids"][0]["layout"] = {
+            "mode": "manual", "positions": [4], "snap_explicit": True}
+        config = model.translate(data)["facade-1"]
+        self.assertEqual(config["axis_grids"]["a"]["positions"], [4])
+        self.assertEqual(config["facades"][0]["segments"]["0"]["openings"][0]["axis"], 0)
 
     def test_invalid_references(self):
         data = example()

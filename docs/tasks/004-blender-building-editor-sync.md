@@ -15,6 +15,12 @@ corners, the walkable roof, parapet and cornice synchronized.
 - [ ] Add and remove a floor, save and reopen the file, and verify the same
   geometry and parameters survive regeneration.
 - [ ] Check that a failed regeneration preserves the previous geometry.
+- [ ] Verify the [005 shared section grids](005-shared-section-grids.md) in
+  Blender. On a 20 m facade split at 8 m, check both floors at 3, 12 and
+  17 m. Change the second grid to move the last axis to 18 m and confirm
+  the first section and other facades remain unchanged after regeneration
+  and after saving and reopening. The 005 checks cover recipe source only.
+
 
 The programmatic MCP rebuild passed on a six-sided example. The graphical
 whole-building editing workflow still needs a dedicated check.

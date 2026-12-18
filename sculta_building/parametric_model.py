@@ -23,6 +23,50 @@ def index_by_id(items, label):
     return result
 
 
+
+def section_grids(model, facades, floors, fid, length):
+    """Resolve building-level grids once and match their directed spans to floors."""
+    try:
+        from . import composition_grid as grid
+    except ImportError:
+        import composition_grid as grid
+    bindings = {}
+    definitions = model.get("composition_grids", [])
+    indexed = index_by_id(definitions, "composition grid")
+    for gid, definition in indexed.items():
+        target = definition.get("facade_id")
+        if target not in facades:
+            raise ValueError(f"Grid {gid}: unknown facade {target}")
+        if target != fid:
+            continue
+        try:
+            start = number(definition.get("start"), "grid start")
+            end = number(definition.get("end"), "grid end")
+            if start < -1e-6 or end > length+1e-6 or end <= start:
+                raise ValueError("invalid directed span")
+            for other_start, other_end, *_ in bindings.values():
+                if min(end, other_end)-max(start, other_start) > 1e-6:
+                    raise ValueError("duplicate or overlapping binding")
+            layout = definition.get("layout", {})
+            details = {d["floor_id"]: d for d in facades[fid].get("floor_details", [])}
+            ground = details.get(next(iter(floors)), {}).get("sections", [])
+            matches = [s for s in ground if abs(s["start"]-start) <= 1e-6 and abs(s["end"]-end) <= 1e-6]
+            if len(matches) != 1:
+                raise ValueError(f"no unique matching section on floor {next(iter(floors))}")
+            anchors = [o for o in matches[0].get("openings", []) if "center" in o]
+            spec = grid.grid_spec(end-start, layout, anchors)
+            bindings[gid] = (start, end, layout, spec)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError(f"Facade {fid}, grid {gid}: {exc}") from exc
+    for gid, (start, end, _, _) in bindings.items():
+        for floor_id in floors:
+            details = [d for d in facades[fid].get("floor_details", []) if d.get("floor_id") == floor_id]
+            sections = details[0].get("sections", []) if details else []
+            matches = [s for s in sections if abs(s["start"]-start) <= 1e-6 and abs(s["end"]-end) <= 1e-6]
+            if len(matches) != 1:
+                raise ValueError(f"Facade {fid}, grid {gid}, floor {floor_id}: no unique matching section")
+    return bindings
+
 def translate(model):
     """Validate a versioned building and return facade.generate-compatible configs."""
     if model.get("schema_version") != 1:
@@ -87,6 +131,9 @@ def translate(model):
                   "wall_thickness": facade.get("wall_thickness", .45), "facades": []}
         if number(config["wall_thickness"], "wall thickness") <= 0:
             raise ValueError("Wall thickness must be positive")
+        bindings = section_grids(model, facades, floors, fid, length) if model.get("composition_grids") else {}
+        if bindings:
+            config["axis_grids"] = {gid: copy.deepcopy(b[3]) for gid, b in bindings.items()}
         details = {}
         for detail in facade.get("floor_details", []):
             key = detail["floor_id"]
@@ -121,6 +168,29 @@ def translate(model):
                     positions.append(end)
                     seg = {k: copy.deepcopy(v) for k, v in section.items()
                            if k not in ("id", "start", "end")}
+                    grid_id = next((gid for gid, (lo, hi, _, _) in bindings.items()
+                                    if abs(start-lo) <= 1e-6 and abs(end-hi) <= 1e-6), None)
+                    if model.get("composition_grids") and grid_id is None and "axis_grid" in seg:
+                        raise ValueError(f"Facade {fid}, floor {floor_id}: unbound or unknown grid {seg['axis_grid']}")
+                    if grid_id is not None:
+                        try:
+                            from . import composition_grid as grid
+                        except ImportError:
+                            import composition_grid as grid
+                        _, _, layout, spec = bindings[grid_id]
+                        try:
+                            if "axis_grid" in seg and seg["axis_grid"] != grid_id:
+                                raise ValueError("conflicting axis grid reference")
+                            if "openings" in seg:
+                                bound = grid.bind_openings(seg["openings"], spec, end-start, layout)
+                                # Validate actual snapped coordinates with the ordinary section checks.
+                                seg["openings"] = [{**o, "center": spec["positions"][o["axis"]]} for o in bound]
+                            seg["axis_grid"] = grid_id
+                            seg.pop("bays", None)
+                            if "composition" in seg:
+                                seg["composition"].pop("bays", None)
+                        except (ValueError, KeyError, TypeError) as exc:
+                            raise ValueError(f"Facade {fid}, grid {grid_id}, floor {floor_id}: {exc}") from exc
                     intervals = []
                     for opening in seg.get("openings", []):
                         c = number(opening["center"], "opening center")
@@ -128,13 +198,17 @@ def translate(model):
                         oh = number(opening["height"], "opening height")
                         sill = number(opening.get("sill", .65), "opening sill")
                         if w <= 0 or oh <= 0 or sill < 0 or sill + oh > h + 1e-6:
-                            raise ValueError("Invalid opening dimensions")
+                            context = f"Facade {fid}, grid {grid_id}, floor {floor_id}: " if grid_id else ""
+                            raise ValueError(context + "Invalid opening dimensions")
                         if c-w/2 < -1e-6 or c+w/2 > end-start+1e-6:
                             raise ValueError("Opening crosses section boundary")
                         intervals.append((c-w/2, c+w/2))
                     intervals.sort()
                     if any(x[1] > y[0]+1e-6 for x, y in zip(intervals, intervals[1:])):
                         raise ValueError("Overlapping openings")
+                    if grid_id is not None:
+                        for opening in seg.get("openings", []):
+                            opening.pop("center", None)
                     segments[str(i)] = seg
                 if abs(positions[-1]-length) > 1e-6:
                     raise ValueError("Sections must cover the entire facade")

@@ -73,6 +73,66 @@ def plan_axes(length, options=None, ground_openings=()):
     return validate(xs, [width]*n)
 
 
+def grid_spec(length, opt, ground_openings=()):
+    """Plan a section-local grid and its permitted opening widths."""
+    xs = plan_axes(length, opt, ground_openings)
+    margin = opt.get("edge_margin", DEFAULTS["edge_margin"])
+    pier = opt.get("min_pier", DEFAULTS["min_pier"])
+    limits = [min(opt.get("max_width", DEFAULTS["max_width"]),
+                  2*(x-margin), 2*(length-margin-x),
+                  x-xs[i-1]-pier if i else float("inf"),
+                  xs[i+1]-x-pier if i+1 < len(xs) else float("inf"))
+              for i, x in enumerate(xs)]
+    return {"bays": len(xs), "positions": xs, "width_limits": limits,
+            "min_width": opt.get("min_width", DEFAULTS["min_width"])}
+
+
+def bind_openings(openings, spec, length, opt):
+    """Return explicit openings bound to axes, preserving their other fields."""
+    xs = spec["positions"]
+    margin = opt.get("edge_margin", DEFAULTS["edge_margin"])
+    pier = opt.get("min_pier", DEFAULTS["min_pier"])
+    used, occupied, bound = set(), [], []
+    for original in openings:
+        opening = copy.deepcopy(original)
+        if "center" in opening:
+            center = opening["center"]
+            width = opening.get("width")
+            if (isinstance(center, bool) or not isinstance(center, (int, float))
+                    or not math.isfinite(center) or isinstance(width, bool)
+                    or not isinstance(width, (int, float)) or not math.isfinite(width) or width <= 0):
+                raise ValueError("Invalid opening center or width.")
+            if center-width/2 < -1e-6 or center+width/2 > length+1e-6:
+                raise ValueError("Opening crosses its section boundary.")
+        if "axis" in opening:
+            axis = opening["axis"]
+            if isinstance(axis, bool) or not isinstance(axis, int) or not 0 <= axis < len(xs):
+                raise ValueError("Invalid opening axis.")
+            if "center" in opening and abs(opening["center"]-xs[axis]) > opt.get("snap_tolerance", .01) and not opt.get("snap_explicit", False):
+                raise ValueError("An explicit opening is off-grid.")
+        elif "center" in opening:
+            axis = min(range(len(xs)), key=lambda j: abs(xs[j]-opening["center"]))
+            if abs(xs[axis]-opening["center"]) > opt.get("snap_tolerance", .01) and not opt.get("snap_explicit", False):
+                raise ValueError("An explicit opening is off-grid. Enable snapping or adjust the axes.")
+        else:
+            raise ValueError("Opening requires a center or axis.")
+        if axis in used:
+            raise ValueError("Duplicate opening axis.")
+        used.add(axis)
+        w = opening["width"]
+        if not math.isfinite(w) or w <= 0 or xs[axis]-w/2 < margin-1e-6 or xs[axis]+w/2 > length-margin+1e-6:
+            raise ValueError("An explicit opening crosses the corner margin or has invalid width.")
+        occupied.append((xs[axis], w))
+        opening.pop("center", None)
+        opening["axis"] = axis
+        bound.append(opening)
+    occupied.sort()
+    if any(b-a < (wa+wb)/2+pier-1e-6
+           for (a, wa), (b, wb) in zip(occupied, occupied[1:])):
+        raise ValueError("Explicit openings violate the minimum pier width.")
+    return bound
+
+
 def resolve_grid(config):
     """Expand an opt-in composition grid into the existing Sculta contract.
 
@@ -97,15 +157,8 @@ def resolve_grid(config):
     name = "composition"
     if name in grids:
         raise ValueError("Reserved axis grid name: composition")
-    margin = opt.get("edge_margin", DEFAULTS["edge_margin"])
-    pier = opt.get("min_pier", DEFAULTS["min_pier"])
-    limits = [min(opt.get("max_width", DEFAULTS["max_width"]),
-                  2*(x-margin), 2*(length-margin-x),
-                  xs[i]-xs[i-1]-pier if i else float("inf"),
-                  xs[i+1]-x-pier if i+1 < len(xs) else float("inf"))
-              for i, x in enumerate(xs)]
-    grids[name] = {"bays": len(xs), "positions": xs, "width_limits": limits,
-                   "min_width": opt.get("min_width", DEFAULTS["min_width"])}
+    grids[name] = grid_spec(length, opt, ground_ops)
+    xs = grids[name]["positions"]
     for path in paths:
         seg = path.setdefault("segments", {}).setdefault("0", {})
         if len(path.get("segments", {})) != 1:
@@ -115,27 +168,7 @@ def resolve_grid(config):
         if "composition" in seg:
             seg["composition"].pop("bays", None)
         if "openings" in seg:
-            used = set()
-            occupied = []
-            for opening in seg["openings"]:
-                if "center" in opening:
-                    axis = min(range(len(xs)), key=lambda j: abs(xs[j]-opening["center"]))
-                    if abs(xs[axis]-opening["center"]) > opt.get("snap_tolerance", .01) and not opt.get("snap_explicit", False):
-                        raise ValueError("An explicit opening is off-grid. Enable snapping or adjust the axes.")
-                    opening.pop("center")
-                    opening["axis"] = axis
-                axis = opening.get("axis")
-                if not isinstance(axis, int) or not 0 <= axis < len(xs) or axis in used:
-                    raise ValueError("Invalid or duplicate opening axis.")
-                used.add(axis)
-                w = opening["width"]
-                occupied.append((xs[axis], w))
-                if xs[axis]-w/2 < margin-1e-6 or xs[axis]+w/2 > length-margin+1e-6:
-                    raise ValueError("An explicit opening crosses the corner margin.")
-            occupied.sort()
-            if any(b-a < (wa+wb)/2+pier-1e-6
-                   for (a, wa), (b, wb) in zip(occupied, occupied[1:])):
-                raise ValueError("Explicit openings violate the minimum pier width.")
+            seg["openings"] = bind_openings(seg["openings"], grids[name], length, opt)
         if "basement" in path:
             path["basement"]["bays"] = len(xs)
     return result
