@@ -229,7 +229,7 @@ thresholds and works in the chosen render/export workflow.
 
 ## References
 
-- [Parametric model proposal](parametric-model.md)
+- [Parametric model proposal](proposals/parametric-model.md)
 - [Blender to Sculta facade contract](../pipe/FACADE-BLENDER-CONTRACT.md)
 - [Current bake implementation](../sculta_building/bake.py)
 - [Blender Link and Append](https://docs.blender.org/manual/en/latest/files/linked_libraries/link_append.html)

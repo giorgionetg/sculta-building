@@ -23,7 +23,7 @@ For a guided English walkthrough of all implemented features, read the
 [practical tutorial](docs/tutorial.md) or choose **Open tutorial**
 in Blender’s Sculta sidebar. Local examples live in the ignored `tmp/examples/`.
 
-The proposed [shared parametric model](docs/parametric-model.md) describes
+The proposed [shared parametric model](docs/proposals/parametric-model.md) describes
 the CAD and OSM workflows and their connection to the Sculta generator.
 
 ## Develop

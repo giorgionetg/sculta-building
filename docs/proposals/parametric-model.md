@@ -1,7 +1,8 @@
 # Sculta Building Parametric Model
 
-Architecture proposal. The illustrative JSON format below is not yet supported
-by the add-on.
+Architecture proposal. The version 1 model and facade translator are available
+in `sculta_building/parametric_model.py`. The Blender editor and OSM import
+are not yet connected to this model.
 
 ## Two inputs, one model
 
@@ -72,27 +73,44 @@ positions of doors, windows or ornaments.
 
 ## Internal model example
 
-The short IDs are illustrative. Coordinates are local to the building.
-
+The short IDs are illustrative. Coordinates and dimensions are in meters.
 
 ```json
 {
   "schema_version": 1,
   "id": "building-1",
   "origin": [0, 0, 0],
+  "base_z": 0,
   "source": {"kind": "manual"},
+  "perimeter": {
+    "vertices": {
+      "vertex-1": [0, 0],
+      "vertex-2": [20, 0],
+      "vertex-3": [24, 18],
+      "vertex-4": [2, 21]
+    },
+    "sides": [
+      {"id": "side-1", "from": "vertex-1", "to": "vertex-2"},
+      {"id": "side-2", "from": "vertex-2", "to": "vertex-3"},
+      {"id": "side-3", "from": "vertex-3", "to": "vertex-4"},
+      {"id": "side-4", "from": "vertex-4", "to": "vertex-1"}
+    ]
+  },
+  "floors": [
+    {"id": "floor-1", "height": 4.5},
+    {"id": "floor-2", "height": 3.8},
+    {"id": "floor-3", "height": 3.6},
+    {"id": "floor-4", "height": 3.4}
+  ],
   "facades": [
     {
       "id": "facade-1",
-      "points": [[0, 0], [20, 0]],
-      "base_z": 0,
+      "side_id": "side-1",
       "style": "roman-umbertine",
       "wall_thickness": 0.45,
-      "floors": [
+      "floor_details": [
         {
-          "id": "floor-1",
-          "z": 0,
-          "height": 4.5,
+          "floor_id": "floor-1",
           "sections": [
             {
               "id": "section-1",
@@ -103,14 +121,17 @@ The short IDs are illustrative. Coordinates are local to the building.
                 {"center": 10, "width": 2.5, "height": 3.8, "sill": 0.1, "kind": "door", "shape": "round_arch"},
                 {"center": 17, "width": 1.5, "height": 2.5, "sill": 0.8}
               ],
-              "rustication": [{"course_height": 0.45, "block_widths": [1.8, 0.9]}]
+              "rustication": [
+                {
+                  "course_height": 0.45,
+                  "block_widths": [1.8, 0.9]
+                }
+              ]
             }
           ]
         },
         {
-          "id": "floor-2",
-          "z": 4.5,
-          "height": 3.8,
+          "floor_id": "floor-2",
           "sections": [
             {
               "id": "section-2",
@@ -121,16 +142,37 @@ The short IDs are illustrative. Coordinates are local to the building.
           ]
         }
       ]
-    }
+    },
+    {"id": "facade-2", "side_id": "side-2", "style": "roman-umbertine", "wall_thickness": 0.45},
+    {"id": "facade-3", "side_id": "side-3", "style": "roman-umbertine", "wall_thickness": 0.45},
+    {"id": "facade-4", "side_id": "side-4", "style": "roman-umbertine", "wall_thickness": 0.45}
+  ],
+  "corners": [
+    {"incoming_facade_id": "facade-1", "outgoing_facade_id": "facade-2"},
+    {"incoming_facade_id": "facade-2", "outgoing_facade_id": "facade-3"},
+    {"incoming_facade_id": "facade-3", "outgoing_facade_id": "facade-4"},
+    {"incoming_facade_id": "facade-4", "outgoing_facade_id": "facade-1"}
   ]
 }
 ```
 
-Opening coordinates are relative to the section start. Floor elevations are
-relative to `base_z`. Sections use intervals in meters along the facade.
-The translator must convert these coordinates into the Sculta contract and
-verify that subdivision preserves joins. Subrecipes must retain all fields
-supported by the engine, including those not initially exposed in the UI.
+The sides form a closed counterclockwise ring in local XY. Side IDs persist
+through coordinate edits and are independent of array positions. Each facade
+takes its directed path from its side. A corner joins the end vertex of the
+incoming facade's side to the start vertex of the outgoing facade's side.
+Both references must resolve to the same vertex ID.
+
+Every facade inherits the complete building-level `floors` array, ordered
+from bottom to top. Optional `floor_details` entries reference those floors by
+ID. In building-local Z, the bottom of the first floor is `base_z`. The bottom
+of each subsequent floor is the previous floor's top. Each top is its bottom
+plus its height. Shared elevations follow from this sequence on every facade.
+
+Opening coordinates are relative to the section start. Sections use intervals
+in meters along the facade. The translator must convert these coordinates into
+the Sculta contract and verify that subdivision preserves joins. Subrecipes
+must retain all fields supported by the engine, including those not initially
+exposed in the UI.
 
 ## Generation and updates
 
@@ -156,7 +198,7 @@ success. If an error occurs, retain the previous result.
 
 ## References
 
-- [Blender to Sculta contract](../pipe/FACADE-BLENDER-CONTRACT.md)
-- [Sculta contract schema](../pipe/facade-contract.schema.json)
+- [Blender to Sculta contract](../../pipe/FACADE-BLENDER-CONTRACT.md)
+- [Sculta contract schema](../../pipe/facade-contract.schema.json)
 - [OSM building:levels](https://wiki.openstreetmap.org/wiki/Key:building:levels)
 - [OSM Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/S3DB)
