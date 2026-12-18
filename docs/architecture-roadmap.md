@@ -12,13 +12,14 @@ It does not imply that the proposed features are already implemented.
 
 ## Blender verification
 
-- [x] Rigenerazione per bordo — verified in Blender on 2026-12-18.
+- [x] Rigenerazione per bordo: verificata in Blender con `dd22b41`.
   After fixing the BMesh edge references on initial ID-layer creation,
   generation and local regeneration succeeded without pre-initializing IDs.
   Geometry hashes confirmed that only edge 1 changed. The adjacent facade
   and perimeter remained unchanged. After saving and reopening, both facade
   hashes matched and edge 1 resolved to its facade. The test loaded the
-  corrected function from the workspace into the running add-on.
+  corrected function from the workspace into the running add-on in memory.
+  The installed add-on has not yet been updated.
 - [ ] Two different sections on the same edge — separate requirement,
   not covered by this test.
 
