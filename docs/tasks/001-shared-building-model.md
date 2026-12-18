@@ -22,3 +22,10 @@ Do not implement Python, edit Blender tools, generate geometry or change LODs.
 The existing example satisfies the contract. The proposal now includes the
 before/after elevations for a change to the second floor from 3.8 to 4.2 m.
 Verification used JSON parsing and arithmetic only.
+
+## Blender UI review
+
+See the [shared-building branch guide](../branch-agnostic-face.md) and
+[task 004](004-blender-building-editor-sync.md) for the manual verification
+steps. Operator integration passed in Blender 5.3.1. Visual review remains
+tracked under task 004.

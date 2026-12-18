@@ -209,3 +209,36 @@ neighborhoods and assets.
 - Manual edits disappeared — regeneration rebuilds meshes from parameters.
   Keep an independent copy before editing.
 - Outdated LOD — regenerate the levels after changing the model.
+
+## 11. Edit shared stone finishes and cornices
+
+In the Sculta sidebar, under Shared building, choose Smooth stone or Bossed
+stone in Comparison and select **Create comparison building**. Choose
+**Validate and regenerate building** to create its geometry. Both models
+follow the four-floor comparison from tasks 008 and 009.
+
+In **Stone finishes and cornices · 010**, select the facade, scope, floor and
+section as applicable. Read the Target and Sections labels before applying.
+Section changes one section, Floor on facade changes every section on that
+floor, and Entire facade changes all its floors. Other facades remain intact.
+Applying replaces finish zones in the displayed scope. Cornices belong to the
+whole floor boundary and can be changed only with Floor on facade or Entire
+facade.
+
+Use **Load selected values** to inspect the first zone and the floor cornice.
+**Load finish preset** fills the controls for smooth or colored bossed stone.
+Edit the profile, color, local Z, optional height, section span and projection.
+Empty span fields use the section limits. Courses and blocks expose their
+joint settings. Additional zones are editable as a JSON list. **Clear finish
+zones** removes the selected scope's finish zones.
+
+Enable **Replace floor cornice** to edit the boundary. Load a Band or Crown
+preset, then edit its profile list, ornaments and optional color. Profile
+offsets are measured from the floor top. Remove clears the boundary cornice.
+The roof requires a top cornice.
+
+**Apply to draft** changes the model text. Validate and regenerate to compile
+and replace geometry. If validation or compilation fails, the last generated
+geometry and committed model remain available and the draft can be corrected.
+**Discard draft changes** restores the last committed model. Save the .blend
+under a new name to retain an independent copy.

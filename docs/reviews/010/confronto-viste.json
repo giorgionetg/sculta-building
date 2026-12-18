@@ -1,0 +1,30 @@
+{
+  "pietra-liscia-frontale.png": {
+    "mean_absolute_rgb_difference_0_255": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "pietra-liscia-obliqua.png": {
+    "mean_absolute_rgb_difference_0_255": [
+      1.0625,
+      0.9639,
+      0.8288
+    ]
+  },
+  "bugnato-frontale.png": {
+    "mean_absolute_rgb_difference_0_255": [
+      0.0003,
+      0.0003,
+      0.0003
+    ]
+  },
+  "bugnato-obliqua.png": {
+    "mean_absolute_rgb_difference_0_255": [
+      1.6229,
+      1.4812,
+      1.2759
+    ]
+  }
+}

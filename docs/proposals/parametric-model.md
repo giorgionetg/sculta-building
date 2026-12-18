@@ -1,8 +1,10 @@
 # Sculta Building Parametric Model
 
-Architecture proposal. The version 1 model and facade translator are available
-in `sculta_building/parametric_model.py`. The Blender editor and OSM import
-are not yet connected to this model.
+The version 1 model and facade translator are available in
+`sculta_building/parametric_model.py`. The Blender shared-building editor
+is implemented in `sculta_building/building_editor.py`. OSM import remains
+planned. See the [branch guide](../branch-agnostic-face.md) for the UI workflow
+and verification status.
 
 ## Two inputs, one model
 
@@ -259,3 +261,24 @@ can refer to a zero-based `axis` to follow that change. A `center`
 must already match an axis within the snap tolerance unless
 `snap_explicit` is enabled. Explicit empty opening lists remain empty.
 Automatic mode preserves explicit ground-floor centers by default.
+
+## Complete-building validation
+
+`parametric_model.translate(model)` resolves the complete building in memory.
+It checks the version, IDs, shared floor elevations, convex directed perimeter,
+one facade per side, one directed join per vertex, sections, grids and optional
+roof terrace. Resolved path options, including ground-only plinths and
+basement/grid compatibility, are checked before generation. The roof deck is
+assigned to one facade. Neighbor heights use the
+absolute building top, including `base_z`.
+
+`parametric_model.generate_recipes(model)` first translates and validates the
+entire building, then passes those same configurations to `facade.generate`.
+Invalid input raises `ValueError` before any facade generation. Translation
+does not modify the source or write files.
+
+For a standalone front or an intentionally partial edge workflow, use
+`translate(model, complete=False)` or `generate_recipes(model, complete=False)`.
+Such fronts may specify `points` directly. Complete mode never switches
+automatically to partial mode. The existing direct `facade.generate(config)`
+interface remains available.

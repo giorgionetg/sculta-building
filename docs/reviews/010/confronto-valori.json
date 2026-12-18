@@ -1,0 +1,20 @@
+{
+  "pietra-liscia": {
+    "schema_version": true,
+    "origin": true,
+    "base_z": true,
+    "perimeter": true,
+    "floors": true,
+    "corners": true,
+    "roof_terrace": true
+  },
+  "bugnato": {
+    "schema_version": true,
+    "origin": true,
+    "base_z": true,
+    "perimeter": true,
+    "floors": true,
+    "corners": true,
+    "roof_terrace": true
+  }
+}

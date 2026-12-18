@@ -13,6 +13,7 @@ dist = ROOT / "dist"
 dist.mkdir(exist_ok=True)
 files = ("__init__.py", "bake.py", "compile_jobs.mjs", "perimeter.py",
          "facade_editor.py", "facade_editor_data.py", "facade_presets.py",
+         "building_editor.py", "building_example.json", "shared_presets.py", "shared_comparison.json",
          "connected_perimeter.py", "composition_grid.py", "parametric_model.py",
          "building-block.sculta", "facade.py", "facade-agnostic.sculta",
          "facade-shutters.sculta", "facade-stonework.sculta", "facade-orders.sculta",

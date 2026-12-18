@@ -24,7 +24,409 @@ def literal(value):
     raise TypeError(value)
 
 
+def positive_dimension(value, field, *, zero=False):
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or (value < 0 if zero else value <= 0)):
+        raise ValueError(f"{field}: must be finite and {'nonnegative' if zero else 'positive'}")
+    return value
+
+
+def validate_color(color, field="color"):
+    if (not isinstance(color, (list, tuple)) or len(color) != 3
+            or any(isinstance(v, bool) or not isinstance(v, (int, float))
+                   or not math.isfinite(v) or not 0 <= v <= 1 for v in color)):
+        raise ValueError(f"{field}: expected three finite RGB values in [0,1]")
+
+
+def validate_finishes(seg, path, height, length, ground_level):
+    """Validate opt-in finish rectangles in floor and section coordinates."""
+    zones = seg.get("finishes", path.get("finishes", []))
+    if not isinstance(zones, list):
+        raise ValueError("finishes must be a list")
+    rectangles = []
+    for zone in zones:
+        if not isinstance(zone, dict):
+            raise ValueError("finish must be an object")
+        z = positive_dimension(zone.get("z"), "finish z", zero=True)
+        h = positive_dimension(zone.get("height", height-z), "finish height")
+        if z+h > height+1e-6:
+            raise ValueError("finish height exceeds floor")
+        l = positive_dimension(zone.get("start", 0), "finish start", zero=True)
+        r = positive_dimension(zone.get("end", length), "finish end")
+        if r <= l or r > length+1e-6:
+            raise ValueError("finish start/end outside section")
+        profile = zone.get("profile", "smooth")
+        if profile not in ("smooth", "courses", "staggered", "bossed"):
+            raise ValueError("finish profile unknown")
+        positive_dimension(zone.get("projection", .09), "finish projection")
+        if "color" in zone:
+            validate_color(zone["color"], "finish color")
+        if profile != "smooth":
+            course = positive_dimension(zone.get("course_height", .42), "course_height")
+            joint = positive_dimension(zone.get("joint", .025), "joint")
+            if joint >= min(course, h):
+                raise ValueError("finish joint must be smaller than course and height")
+            if profile in ("staggered", "bossed"):
+                widths = zone.get("block_widths", [1.45, .75])
+                if not isinstance(widths, (list, tuple)) or not widths:
+                    raise ValueError("block_widths must be nonempty")
+                for w in widths:
+                    positive_dimension(w, "block_widths")
+                    if w <= joint:
+                        raise ValueError("block_widths must exceed joint")
+        for a,b,c,d in rectangles:
+            if min(r,b)-max(l,a) > 1e-6 and min(z+h,d)-max(z,c) > 1e-6:
+                raise ValueError("finish overlap")
+        rectangles.append((l,r,z,z+h))
+    if rectangles and (seg.get("rustication") or
+                       (ground_level and (path.get("plinth") or path.get("basement")))):
+        raise ValueError("finishes cannot be combined with legacy plinth, basement or rustication in this section")
+
+
+def validate_boundary_cornice(path, height):
+    cornice = path.get("boundary_cornice")
+    if cornice is None:
+        return
+    if not isinstance(cornice, dict) or cornice.get("kind") not in ("band", "crown"):
+        raise ValueError("boundary_cornice kind must be band or crown")
+    if path.get("transition") is not None or path.get("classic_cornice", False):
+        raise ValueError("boundary_cornice conflicts with transition or classic_cornice")
+    if "color" in cornice:
+        validate_color(cornice["color"], "cornice color")
+    for flag in ("dentils", "brackets"):
+        if flag in cornice and type(cornice[flag]) is not bool:
+            raise ValueError(f"cornice {flag} must be boolean")
+    profiles = cornice.get("profiles")
+    if not isinstance(profiles, list) or not profiles:
+        raise ValueError("cornice profiles must be a nonempty list")
+    intervals = []
+    for p in profiles:
+        if not isinstance(p, dict):
+            raise ValueError("cornice profile must be an object")
+        offset = p.get("offset")
+        if (isinstance(offset, bool) or not isinstance(offset, (int,float))
+                or not math.isfinite(offset) or offset < -height-1e-6 or offset > height):
+            raise ValueError("cornice offset must be finite and within one floor height of boundary")
+        h = positive_dimension(p.get("height"), "cornice height")
+        positive_dimension(p.get("projection"), "cornice projection")
+        if offset+h > height+1e-6:
+            raise ValueError("cornice profile exceeds boundary extent")
+        if any(min(offset+h,b)-max(offset,a) > 1e-6 for a,b in intervals):
+            raise ValueError("cornice profiles overlap")
+        intervals.append((offset,offset+h))
+    depth = -min(a for a,b in intervals)
+    if cornice.get("dentils") and depth < .25:
+        raise ValueError("cornice dentils require at least 0.25 m depth")
+    if cornice.get("brackets") and depth < .88:
+        raise ValueError("cornice brackets require at least 0.88 m depth")
+
+
+def path_height(path, config):
+    if "height" in path:
+        return path["height"]
+    storeys = config.get("storeys", {})
+    if "heights" in storeys:
+        return storeys["heights"][path["level"]]
+    return storeys.get("ground_height" if path.get("level", 0) == 0 else "upper_height", 0)
+
+
+def validate_roof(path):
+    roof = path.get("roof_terrace")
+    if not roof:
+        return
+    if not path.get("classic_cornice") and not path.get("boundary_cornice"):
+        raise ValueError("A roof terrace requires a top cornice")
+    dimensions = (roof.get("parapet_height",1.1), roof.get("thickness",0.35),
+                  roof.get("deck_thickness",0.24))
+    if any(isinstance(v, bool) or not isinstance(v, (int, float))
+           or not math.isfinite(v) or v <= 0 for v in dimensions):
+        raise ValueError("Roof terrace dimensions must be positive")
+    if "footprint" in roof and len(roof["footprint"])<3:
+        raise ValueError("Roof terrace requires a closed footprint")
+    thickness=roof.get("thickness",0.35)
+    inset=roof.get("deck_inset",thickness-0.05)
+    if not math.isfinite(inset) or not 0 < inset <= thickness:
+        raise ValueError("Roof deck inset must be positive and within the parapet thickness")
+    if "footprint" in roof:
+        points=roof["footprint"]
+        if any(len(p)!=2 or not all(math.isfinite(v) for v in p) for p in points):
+            raise ValueError("Roof footprint requires finite XY coordinates")
+        for i,p in enumerate(points):
+            a,b=points[i-1],points[(i+1)%len(points)]
+            u,v=(p[0]-a[0],p[1]-a[1]),(b[0]-p[0],b[1]-p[1])
+            if u[0]*v[1]-u[1]*v[0]<=1e-8:
+                raise ValueError("Roof footprint must be strictly convex and counterclockwise")
+            lu,lv=math.hypot(*u),math.hypot(*v)
+            n1,n2=(-u[1]/lu,u[0]/lu),(-v[1]/lv,v[0]/lv)
+            bis=(n1[0]+n2[0],n1[1]+n2[1])
+            scale=inset/(bis[0]*n1[0]+bis[1]*n1[1])
+            q=(p[0]+bis[0]*scale,p[1]+bis[1]*scale)
+            for j,start in enumerate(points):
+                end=points[(j+1)%len(points)]
+                cross=(end[0]-start[0])*(q[1]-start[1])-(end[1]-start[1])*(q[0]-start[0])
+                if cross < inset*math.dist(start,end)-1e-6:
+                    raise ValueError("Roof deck inset collapses the footprint")
+
+
+def validate_path_options(path, config):
+    """Validate path options shared by translation and the recipe generator."""
+    plinth = path.get("plinth")
+    if plinth:
+        if path.get("level", 0) != 0:
+            raise ValueError("Plinth is only supported at ground level")
+        ph = plinth.get("height", 1.0)
+        basement = path.get("basement")
+        def positive(value, field):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{field} must be positive and finite")
+        positive(ph, "Plinth height")
+        if not basement and "height" in path and ph >= path["height"]:
+            raise ValueError("Plinth must be lower than the ground floor")
+        if basement:
+            limit = basement.get("height")
+            positive(limit, "Basement height")
+            if ph > limit:
+                raise ValueError("Plinth height must fit within the basement")
+        for field, default in (("panel_width", 1.4), ("projection", .15), ("joint", .018)):
+            positive(plinth.get(field, default), f"Plinth {field}")
+    if path.get("cornice_profile", "original") not in ("original", "simple"):
+        raise ValueError("Unknown cornice profile")
+    basement = path.get("basement")
+    if basement:
+        height = basement.get("height")
+        if isinstance(height, bool) or not isinstance(height, (int, float)) or not math.isfinite(height) or height <= 0:
+            raise ValueError("Basement height must be positive and finite")
+        profile = basement.get("opening_profile", "roman-umbertine" if
+            config.get("style", "roman-umbertine") == "roman-umbertine" else "free")
+        if profile not in ("free", "roman-umbertine"):
+            raise ValueError("Unknown basement opening profile")
+        if "bays" in basement and (type(basement["bays"]) is not int or basement["bays"] < 1):
+            raise ValueError("Basement bays must be a positive integer")
+    for sid, seg in path.get("segments", {}).items():
+        name = seg.get("axis_grid")
+        if name is None:
+            continue
+        grid = config.get("axis_grids", {}).get(name)
+        if grid is None:
+            raise ValueError(f"section {sid}: unknown axis grid {name}")
+        count = grid["bays"]
+        if basement and "bays" in basement and basement["bays"] != count:
+            raise ValueError(f"section {sid}: basement bay count differs from the shared axis grid")
+        requested = seg.get("bays", (seg.get("composition") or {}).get("bays"))
+        if requested is not None and requested != count:
+            raise ValueError(f"section {sid}: bay count differs from the shared axis grid")
+
+
+def validate_resolved_facade(config):
+    """Check constraints involving several resolved paths before recipe generation."""
+    numeric_fields = {"height", "width", "sill", "center", "rise", "pediment_rise",
+        "projection", "joint", "panel_width", "course_height", "long", "short",
+        "tone", "start", "end", "depth", "thickness", "deck_thickness", "deck_inset",
+        "parapet_height", "angle", "length", "z", "x", "spacing", "headroom",
+        "band_offset", "width_ratio", "gap", "balcony", "cornice_projection", "pilaster_width"}
+    def finite_values(value, field, key=None):
+        if key in numeric_fields and not (key in ("start", "end") and ".neighbors." in field
+                and isinstance(value, dict)) and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            raise ValueError(f"{field}: must be a finite number")
+        if isinstance(value, (int, float)) and not math.isfinite(value):
+            raise ValueError(f"{field}: must be finite")
+        if isinstance(value, dict):
+            for name, child in value.items():
+                finite_values(child, f"{field}.{name}", name)
+        elif isinstance(value, (list, tuple)):
+            for i, child in enumerate(value):
+                finite_values(child, f"{field}[{i}]")
+    for path in config["facades"]:
+        if path.get("boundary_cornice") is not None:
+            try:
+                validate_boundary_cornice(path, path_height(path, config))
+            except (ValueError, TypeError, KeyError) as exc:
+                raise ValueError(f"{path.get('id', '?')}: boundary_cornice: {exc}") from exc
+    for color in ("wall_color", "trim_color"):
+        if color in config:
+            validate_color(config[color], color)
+    finite_values(config, "config")
+    grids = config.get("axis_grids", {})
+    named = {}
+    automatic = {}
+    paths = config["facades"]
+    for path in paths:
+        try:
+            validate_roof(path)
+            validate_path_options(path, config)
+            for color in ("wall_color", "trim_color"):
+                if color in config:
+                    validate_color(config[color], color)
+            validate_boundary_cornice(path, path_height(path, config))
+            validate_section_contract(path, config)
+            for end, neighbor in path.get("neighbors", {}).items():
+                if end not in ("start", "end"):
+                    raise ValueError(f"neighbors: unknown end {end}")
+                if not 0 < neighbor["angle"] < 180 or neighbor["length"] <= 0:
+                    raise ValueError(f"neighbors.{end}: invalid angle or length")
+            for terrace in path.get("terraces", []):
+                index = terrace["segment"]
+                if type(index) is not int or not 0 <= index < len(path["points"])-1:
+                    raise ValueError(f"terrace segment {index}: outside facade")
+                if not 0 <= terrace["start"] < terrace["end"] <= math.dist(
+                        path["points"][index], path["points"][index+1]) + 1e-6:
+                    raise ValueError(f"terrace segment {index}: invalid span")
+                if terrace["depth"] <= 0 or terrace.get("thickness", .18) <= 0:
+                    raise ValueError(f"terrace segment {index}: depth and thickness must be positive")
+                if terrace.get("parapet", "iron") not in PAR:
+                    raise ValueError(f"terrace segment {index}: unknown parapet")
+            pts = path["points"]
+            thickness = config.get("wall_thickness", .45)
+            trims = {}
+            for key, radius in path.get("rounded_corners", {}).items():
+                j = int(key)
+                if j <= 0 or j >= len(pts)-1 or radius <= thickness:
+                    raise ValueError(f"rounded_corners {key}: requires an internal vertex and radius greater than wall thickness")
+                a, b, c = pts[j-1:j+2]
+                u, v = (b[0]-a[0], b[1]-a[1]), (c[0]-b[0], c[1]-b[1])
+                turn = math.atan2(u[0]*v[1]-u[1]*v[0], u[0]*v[0]+u[1]*v[1])
+                if not 0 < turn < math.pi:
+                    raise ValueError(f"rounded_corners {key}: requires a convex left turn")
+                trims[j] = radius * math.tan(turn/2)
+                segments = path.get("segments", {})
+                left = segments.get(str(j-1), {}).get("finishes", path.get("finishes", []))
+                right = segments.get(str(j), {}).get("finishes", path.get("finishes", []))
+                if left != right or any("start" in f or "end" in f for f in left):
+                    raise ValueError(f"rounded_corners {key}: finishes must match and span both sections")
+            for i in range(len(pts)-1):
+                if trims.get(i, 0) + trims.get(i+1, 0) >= math.dist(pts[i], pts[i+1]):
+                    raise ValueError(f"rounded_corners: exceeds segment {i} length")
+                seg = path.get("segments", {}).get(str(i), {})
+                try:
+                    validate_finishes(seg, path, path_height(path, config),
+                                      math.dist(pts[i], pts[i+1]), path.get("level", 0) == 0)
+                except (ValueError, TypeError, KeyError) as exc:
+                    raise ValueError(f"section {i}: {exc}") from exc
+                key = (tuple(pts[i]), tuple(pts[i+1]))
+                name = seg.get("axis_grid")
+                if name is not None:
+                    if name not in grids:
+                        raise ValueError(f"section {i}: unknown axis grid {name}")
+                    grid = grids[name]
+                    count = grid.get("bays")
+                    xs = grid.get("positions")
+                    if type(count) is not int or count < 1:
+                        raise ValueError(f"axis grid {name}: bays must be positive")
+                    if xs is not None and (len(xs) != count or any(b <= a for a, b in zip(xs, xs[1:]))):
+                        raise ValueError(f"axis grid {name}: positions must be ordered and match bays")
+                    if key in named and named[key] != name:
+                        raise ValueError(f"section {i}: conflicting axis grids")
+                    named[key] = name
+                elif "openings" not in seg:
+                    count = seg.get("bays", (seg.get("composition") or {}).get("bays"))
+                    automatic.setdefault(key, []).append((path["id"], count))
+            for sid, seg in path.get("segments", {}).items():
+                for detail in seg.get("details", []):
+                    if detail.get("kind") == "frieze" and not all(k in detail for k in ("start", "end")):
+                        raise ValueError(f"section {sid}: frieze requires start and end")
+                for band in seg.get("vertical_bands", []):
+                    if not all(k in band for k in ("start", "end")):
+                        raise ValueError(f"section {sid}: vertical band requires start and end")
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+            raise ValueError(f"{path.get('id', '?')}: {exc}") from exc
+    for lower in paths:
+        if not lower.get("boundary_cornice"):
+            continue
+        for upper in paths:
+            tr = upper.get("transition") or {}
+            if not tr or tr.get("at", "top") != "base" or tr.get("kind", "double") == "none":
+                continue
+            if (lower.get("points") == upper.get("points") and
+                    (("level" in lower and "level" in upper and upper["level"] == lower["level"]+1)
+                     or ("z" in lower and "z" in upper and
+                         abs(lower["z"]+lower["height"]-upper["z"]) < 1e-6))):
+                raise ValueError(f"{lower.get('id', '?')}: boundary_cornice conflicts with upper transition at base")
+    for key, entries in automatic.items():
+        if key in named:
+            continue
+        counts = {count for _, count in entries if count is not None}
+        if len(counts) > 1:
+            raise ValueError(f"{', '.join(pid for pid, _ in entries)}: automatic storeys must share a bay count")
+    for path in paths:
+        for i, (a, b) in enumerate(zip(path["points"], path["points"][1:])):
+            key = (tuple(a), tuple(b))
+            basement = path.get("basement")
+            seg = path.get("segments", {}).get(str(i), {})
+            if key in named:
+                count = seg.get("bays", (seg.get("composition") or {}).get("bays"))
+                if count is not None and count != grids[named[key]]["bays"]:
+                    raise ValueError(f"{path.get('id')}, section {i}: bay count differs from shared axis grid")
+            if basement and "bays" in basement and key in named:
+                if basement["bays"] != grids[named[key]]["bays"]:
+                    raise ValueError(f"{path.get('id')}, section {i}: basement bay count differs from shared axis grid")
+
+
+def validate_section_contract(path, config):
+    """Check resolved section options without producing recipe source."""
+    def choice(value, allowed, field):
+        if value not in allowed:
+            raise ValueError(f"{field}: unknown value {value}")
+    for sid, seg in path.get("segments", {}).items():
+        try:
+            i = int(sid)
+            length = math.dist(path["points"][i], path["points"][i+1])
+            validate_finishes(seg, path, path_height(path, config), length,
+                              path.get("level", 0) == 0)
+            layout = seg.get("composition")
+            openings = seg.get("openings")
+            if layout is not None:
+                if openings is not None or "bays" in seg:
+                    raise ValueError("composition cannot be combined with openings or bays")
+                if "bays" in layout and (type(layout["bays"]) is not int or layout["bays"] < 1):
+                    raise ValueError("composition bays must be a positive integer")
+                choice(layout.get("shape", "rectangular"), SHAPES, "shape")
+                choice(layout.get("decoration", "none"), DECOR, "decoration")
+                profile = layout.get("opening_profile", "roman-umbertine" if
+                    config.get("style", "roman-umbertine") == "roman-umbertine" and "level" in path else "free")
+                choice(profile, ("free", "roman-umbertine"), "opening_profile")
+                vertical = layout.get("vertical_layout", "legacy")
+                choice(vertical, ("legacy", "historic"), "vertical_layout")
+                if vertical == "historic" and profile != "roman-umbertine":
+                    raise ValueError("historic vertical layout requires Roman Umbertine opening profile")
+                choice(layout.get("band_style", "single"), ("single", "double", "none"), "band_style")
+            elif "bays" in seg and (type(seg["bays"]) is not int or seg["bays"] < 1):
+                raise ValueError("bays must be a positive integer")
+            for opening in openings or []:
+                choice(opening.get("shape", "rectangular"), SHAPES, "opening shape")
+                choice(opening.get("decoration", "none"), DECOR, "opening decoration")
+                choice(opening.get("parapet", "iron"), PAR, "opening parapet")
+                if "shutter_angles" in opening:
+                    angles = opening["shutter_angles"]
+                    if len(angles) != 2 or any(not isinstance(x, (int, float)) or not 0 <= x <= 180 for x in angles):
+                        raise ValueError("shutter_angles must contain two values from 0 to 180")
+            for zone in seg.get("rustication", []):
+                widths = zone.get("block_widths", [1.45, .75])
+                if not widths or any(not math.isfinite(w) or w <= 0 for w in widths):
+                    raise ValueError("rustication block_widths must be positive and finite")
+                choice(zone.get("profile", "flat"), ("flat", "bossed"), "rustication profile")
+            for detail in seg.get("details", []):
+                variants = {"pilaster": ("plain", "fluted", "ornate"),
+                            "frieze": ("plain", "rosettes", "diamonds"),
+                            "crown": ("lintel", "triangular", "curved", "ornate"),
+                            "arch_ring": (None,)}
+                kind = detail.get("kind")
+                choice(kind, variants, "detail kind")
+                if "variant" in detail:
+                    choice(detail["variant"], variants[kind], "detail variant")
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError(f"section {sid}: {exc}") from exc
+    transition = path.get("transition")
+    if transition is not None:
+        choice(transition.get("kind", "double"), ("double", "single", "none"), "transition kind")
+        choice(transition.get("at", "top"), ("base", "top"), "transition at")
+    choice(path.get("cornice_profile", "original"), ("original", "simple"), "cornice_profile")
+
+
 def generate(config):
+    if any(p.get("boundary_cornice") or p.get("finishes") or
+           any(s.get("finishes") for s in p.get("segments", {}).values())
+           for p in config.get("facades", [])):
+        validate_resolved_facade(config)
     # Connected roof terraces may contain several independent straight fronts.
     # Compile each front's floors together, as the Blender facade editor does,
     # so the Sculta macro limit is not consumed by unrelated front bindings.
@@ -58,7 +460,16 @@ def generate(config):
         raise ValueError("Wall thickness must be positive")
     source = TEMPLATE.read_text().split(MARKER)[0]
     for module in ("facade-stonework.sculta","facade-orders.sculta","facade-balconies.sculta","facade-corners.sculta","facade-shutters.sculta"):
-        source += "\n"+TEMPLATE.with_name(module).read_text()+"\n"
+        module_source=TEMPLATE.with_name(module).read_text()
+        if module=="facade-stonework.sculta":
+            module_source=module_source.split("# Optional finishes and boundary cornices.")[0]
+        source += "\n"+module_source+"\n"
+    if any(p.get("boundary_cornice") or p.get("finishes") or
+           any(seg.get("finishes") for seg in p.get("segments", {}).values())
+           for p in config["facades"]):
+        module_source=TEMPLATE.with_name("facade-stonework.sculta").read_text()
+        source += "\n# Optional finishes and boundary cornices."+module_source.split(
+            "# Optional finishes and boundary cornices.",1)[1]+"\n"
     seed=config.get("shutter_seed")
     if seed is not None and (not isinstance(seed,int) or isinstance(seed,bool)):
         raise ValueError("Shutter seed must be an integer")
@@ -126,7 +537,8 @@ def generate(config):
     def has_incoming_transition(path):
         for other in config["facades"]:
             transition=other.get("transition",{})
-            if transition.get("kind","double") not in ("single","double") or not transition:
+            if not other.get("boundary_cornice") and (
+                    transition.get("kind","double") not in ("single","double") or not transition):
                 continue
             if transition.get("at","top")!="top" or not same_front(path,other):
                 continue
@@ -163,36 +575,7 @@ def generate(config):
     for path in config["facades"]:
         roof=path.get("roof_terrace")
         if roof:
-            if not path.get("classic_cornice"):
-                raise ValueError("A roof terrace requires a top cornice")
-            if min(roof.get("parapet_height",1.1),roof.get("thickness",0.35),
-                   roof.get("deck_thickness",0.24))<=0:
-                raise ValueError("Roof terrace dimensions must be positive")
-            if "footprint" in roof and len(roof["footprint"])<3:
-                raise ValueError("Roof terrace requires a closed footprint")
-            thickness=roof.get("thickness",0.35)
-            inset=roof.get("deck_inset",thickness-0.05)
-            if not math.isfinite(inset) or not 0 < inset <= thickness:
-                raise ValueError("Roof deck inset must be positive and within the parapet thickness")
-            if "footprint" in roof:
-                points=roof["footprint"]
-                if any(len(p)!=2 or not all(math.isfinite(v) for v in p) for p in points):
-                    raise ValueError("Roof footprint requires finite XY coordinates")
-                for i,p in enumerate(points):
-                    a,b=points[i-1],points[(i+1)%len(points)]
-                    u,v=(p[0]-a[0],p[1]-a[1]),(b[0]-p[0],b[1]-p[1])
-                    if u[0]*v[1]-u[1]*v[0]<=1e-8:
-                        raise ValueError("Roof footprint must be strictly convex and counterclockwise")
-                    lu,lv=math.hypot(*u),math.hypot(*v)
-                    n1,n2=(-u[1]/lu,u[0]/lu),(-v[1]/lv,v[0]/lv)
-                    bis=(n1[0]+n2[0],n1[1]+n2[1])
-                    scale=inset/(bis[0]*n1[0]+bis[1]*n1[1])
-                    q=(p[0]+bis[0]*scale,p[1]+bis[1]*scale)
-                    for j,start in enumerate(points):
-                        end=points[(j+1)%len(points)]
-                        cross=(end[0]-start[0])*(q[1]-start[1])-(end[1]-start[1])*(q[0]-start[0])
-                        if cross < inset*math.dist(start,end)-1e-6:
-                            raise ValueError("Roof deck inset collapses the footprint")
+            validate_roof(path)
         n=vertex_count(path)-1
         for i in range(n):
             name=path.get("segments",{}).get(str(i),{}).get("axis_grid")
@@ -234,20 +617,7 @@ def generate(config):
     top_level=max(p["level"] for p in config["facades"]) if storeys else None
     top_z=max(p["z"]+p["height"] for p in config["facades"]) if not storeys else None
     for path in config["facades"]:
-        plinth=path.get("plinth")
-        if plinth:
-            if path.get("level",0)!=0:
-                raise ValueError("Plinth is only supported at ground level")
-            ph=plinth.get("height",1.0)
-            limit=path.get("basement",{}).get("height",float("inf"))
-            if not path.get("basement") and "height" in path and ph>=path["height"]:
-                raise ValueError("Plinth must be lower than the ground floor")
-            if ph<=0 or ph>limit:
-                raise ValueError("Plinth height must be positive and fit within the basement")
-            if min(plinth.get("panel_width",1.4),plinth.get("projection",0.15),plinth.get("joint",0.018))<=0:
-                raise ValueError("Plinth panel dimensions must be positive")
-        if path.get("cornice_profile","original") not in ("original","simple"):
-            raise ValueError("Unknown cornice profile")
+        validate_path_options(path, config)
     for pi,path in enumerate(config["facades"]):
         prefix = "_p"+str(pi)
         if storeys:
@@ -584,7 +954,15 @@ def generate(config):
             def band_enabled():
                 return layout.get("band",default_band) and layout.get("band_style","single")!="none"
             transition=path.get("transition")
-            if transition is not None:
+            boundary=path.get("boundary_cornice")
+            if boundary:
+                profiles=[(p["offset"],p["height"],p["projection"]) for p in boundary["profiles"]]
+                projection=max(p[2] for p in profiles)
+                expr=(f"boundary_profile({L},{ms},{me},{Z},{H},{literal(profiles)},"
+                      f"{int(boundary.get('dentils',False))},{int(boundary.get('brackets',False))},{literal(projection)})")
+                color=literal(tuple(boundary["color"])) if "color" in boundary else "_tc"
+                emit("trim",f"place({expr},{a},{b}) | mat(color={color})")
+            elif transition is not None:
                 if layout is not None and band_enabled():
                     bands.append(composition_band())
                 kind=transition.get("kind","double")
@@ -680,6 +1058,27 @@ def generate(config):
             if plinth and not path.get("basement"):
                 ph=literal(plinth.get("height",1.0))
                 RZ,RH=f"({Z}+{ph})",f"max(0.001,{H}-{ph})"
+            for zone in seg.get("finishes",path.get("finishes",[])):
+                zf=f"({Z}+{literal(zone['z'])})"
+                hf=literal(zone["height"]) if "height" in zone else f"({H}-{literal(zone['z'])})"
+                pf=literal(zone.get("projection",.09))
+                lf=literal(zone.get("start",0))
+                rf=literal(zone["end"]) if "end" in zone else L
+                profile=zone.get("profile","smooth")
+                color=literal(tuple(zone["color"])) if "color" in zone else "_tc"
+                args=f"{lf},{rf},{zf},{hf}"
+                if profile=="smooth":
+                    expr=f"finish_smooth({args},{pf},{L},{ms},{me},{OP},{Z},_th)"
+                elif profile=="courses":
+                    expr=(f"finish_courses({args},{literal(zone.get('course_height',.42))},{pf},"
+                          f"{literal(zone.get('joint',.025))},{L},{ms},{me},{OP},{Z},_th)")
+                else:
+                    widths=zone.get("block_widths",[1.45,.75])
+                    pairs=[(w,widths[:j]) for j,w in enumerate(widths)]
+                    expr=(f"finish_{profile}({args},{literal(zone.get('course_height',.42))},"
+                          f"{literal(pairs)},{literal(sum(widths))},{pf},{literal(zone.get('joint',.025))},"
+                          f"{L},{ms},{me},{OP},{Z},_th)")
+                emit("relief",f"place({expr},{a},{b}) | mat(color={color})")
             for zone in seg.get("rustication",[]):
                 widths=zone.get("block_widths",[1.45,0.75])
                 if not widths or min(widths)<=0:
@@ -890,8 +1289,32 @@ def generate(config):
                 else:
                     bz=f"layout_band_z(_style,{roof_H},{off})"
                     emit("trim",f"add([corner_band({ca},({Z}+{bz}-0.16),0.08,_cp*0.55),corner_band({ca},({Z}+{bz}-0.08),0.08,_cp)])")
+            for zone in path.get("segments",{}).get(str(j-1),{}).get("finishes",path.get("finishes",[])):
+                zf=f"({Z}+{literal(zone['z'])})"
+                hf=literal(zone["height"]) if "height" in zone else f"({H}-{literal(zone['z'])})"
+                pf=literal(zone.get("projection",.09))
+                profile=zone.get("profile","smooth")
+                color=literal(tuple(zone["color"])) if "color" in zone else "_tc"
+                if profile=="smooth":
+                    expr=f"corner_strip({ca},{pf},-0.002,{zf},{hf})"
+                elif profile=="courses":
+                    expr=(f"corner_finish_courses({ca},{zf},{hf},{literal(zone.get('course_height',.42))},"
+                          f"{pf},{literal(zone.get('joint',.025))})")
+                else:
+                    widths=zone.get("block_widths",[1.45,.75])
+                    pairs=[(w,widths[:k]) for k,w in enumerate(widths)]
+                    expr=(f"corner_finish_{profile}({ca},{zf},{hf},{literal(zone.get('course_height',.42))},"
+                          f"{literal(pairs)},{literal(sum(widths))},{pf},{literal(zone.get('joint',.025))})")
+                emit("relief",f"{expr} | mat(color={color})")
+            boundary=path.get("boundary_cornice")
+            if boundary:
+                profiles=[(p["offset"],p["height"],p["projection"]) for p in boundary["profiles"]]
+                projection=max(p[2] for p in profiles)
+                color=literal(tuple(boundary["color"])) if "color" in boundary else "_tc"
+                emit("trim",f"corner_boundary_profile({ca},{Z},{roof_H},{literal(profiles)},"
+                     f"{int(boundary.get('dentils',False))},{int(boundary.get('brackets',False))},{literal(projection)}) | mat(color={color})")
             tr=path.get("transition")
-            if tr and tr.get("kind","double")!="none":
+            if not boundary and tr and tr.get("kind","double")!="none":
                 at=Z if tr.get("at","top")=="base" else f"({Z}+{roof_H})"
                 cp=literal(tr["projection"]) if "projection" in tr else "_cp"
                 if tr.get("kind","double")=="double":

@@ -1,0 +1,25 @@
+{
+  "blender": "5.3.1",
+  "addon_version": [
+    0,
+    6,
+    9
+  ],
+  "loaded_from": "/home/giorgionetg/Scrivania/Progetti Web/sculta-building/sculta_building/__init__.py",
+  "steps": [
+    "pietra-liscia: generated and rendered",
+    "bugnato: generated and rendered",
+    "section color: unrelated model and geometry unchanged",
+    "invalid interval and compiler failure preserve geometry and draft",
+    "shared height +0.40, save, reopen and regenerate"
+  ],
+  "coincident_faces": {
+    "pietra-liscia": {
+      "wall/wall": 8
+    },
+    "bugnato": {
+      "wall/wall": 8
+    }
+  },
+  "status": "passed"
+}

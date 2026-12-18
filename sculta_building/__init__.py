@@ -26,6 +26,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, Po
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 from . import facade
 from . import facade_editor
+from . import building_editor
 from .bake import LOD, LOD_MID, SOURCE, generate_lod, show_lod
 from .perimeter import cross, difference, generate, set_parameters, import_model
 
@@ -1216,6 +1217,7 @@ class SCULTA_PT_panel(bpy.types.Panel):
         layout = self.layout
         options = context.scene.sculta_building
         layout.operator("sculta.open_tutorial")
+        building_editor.draw(layout, context)
         facade_editor.draw_editor(layout, context)
 
         def disclosure(parent, field):
@@ -1285,9 +1287,11 @@ def register():
         bpy.utils.register_class(cls)
     bpy.types.Scene.sculta_building = PointerProperty(type=SCULTA_Settings)
     facade_editor.register()
+    building_editor.register()
 
 
 def unregister():
+    building_editor.unregister()
     facade_editor.unregister()
     del bpy.types.Scene.sculta_building
     for cls in reversed(CLASSES):

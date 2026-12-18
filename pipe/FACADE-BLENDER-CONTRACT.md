@@ -333,3 +333,87 @@ radius. The radius must exceed wall thickness and fit on both segments.
 Convex left turns are supported. `align_to` paths inherit the radii.
 Openings remain on straight segments. Sculta generates the curved connection,
 bands and cornice. Local pilaster decorations remain on the flat portion.
+
+## Optional finishes and boundary cornices
+
+The building model accepts the following optional fields in version 1. Models
+without them keep their existing generated source. Coordinates and dimensions
+are in metres. Colors are RGB triples in [0,1] in the same convention as the
+existing Sculta style colors.
+
+A facade may specify `wall_color` and `trim_color`. The translator forwards
+both to the facade generator. A finish or cornice color overrides the trim
+color for that element only.
+
+A floor detail may contain `finishes`. Each section may override the list
+with its own `finishes`, including an empty list. Each entry has a local
+floor `z`, an optional `height` and a `projection` in metres. Omitting
+height extends the finish to the structural top of the floor. Optional
+`start` and `end` are distances from the section start. They default to
+the entire section. The default projection is 0.09 m.
+
+```json
+{
+  "finishes": [
+    {
+      "z": 0,
+      "height": 1.65,
+      "profile": "smooth",
+      "color": [0.86, 0.79, 0.67],
+      "projection": 0.036
+    },
+    {
+      "z": 1.65,
+      "profile": "bossed",
+      "color": [0.86, 0.79, 0.67],
+      "projection": 0.09,
+      "course_height": 0.42,
+      "block_widths": [1.21, 0.7],
+      "joint": 0.025
+    }
+  ]
+}
+```
+
+Profiles are `smooth` for continuous stone, `courses` for horizontal joints,
+`staggered` for alternating vertical joints and `bossed` for stepped blocks.
+Courses use `course_height` and `joint`. Staggered and bossed profiles also
+use the repeating `block_widths` list. Defaults are 0.42 m, 0.025 m and
+[1.45, 0.75] m respectively. The finish is cut with the same clear opening
+shapes as the wall, including doors and arches. Openings with overlapping
+horizontal spans are allowed when their vertical spans are disjoint.
+
+Finish rectangles must fit within the floor and section and must not overlap.
+A section with finishes cannot also use the legacy rustication, plinth or
+basement on that floor. Rounded connections require matching full-width finish
+lists on both tangent sections. Straight corners use the existing miter
+calculation.
+
+A floor detail may contain `boundary_cornice`. Its owner is the floor below
+the shared boundary. It replaces that floor's default top band. Do not combine
+it with `transition`, `classic_cornice` or a transition at the next floor's
+base. An optional roof terrace can use a boundary cornice at the structural
+top. Each profile is a rectangular step with its base `offset` measured from
+the floor top, `height` and outward `projection`. Offsets may cross the
+boundary. Profiles must have positive dimensions and nonoverlapping vertical
+intervals. `kind` is `band` or `crown`. Both accept independent boolean
+`dentils` and `brackets`, defaulting to false, and an optional `color`.
+
+```json
+{
+  "boundary_cornice": {
+    "kind": "crown",
+    "profiles": [
+      {"offset": -0.255, "height": 0.15, "projection": 0.19},
+      {"offset": -0.105, "height": 0.175, "projection": 0.53},
+      {"offset": 0.07, "height": 0.195, "projection": 0.68}
+    ],
+    "dentils": false,
+    "brackets": false
+  }
+}
+```
+
+Dentils require at least 0.25 m of profile depth below the boundary. Brackets
+require 0.88 m. These ornaments use the existing shared recipes. The model
+validator checks all facades before generating any source.

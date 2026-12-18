@@ -74,3 +74,10 @@ duplicate and unknown bindings, snapping and input preservation.
 Bound grids currently require matching explicit sections on every floor.
 Changing section boundaries between floors remains deferred. No generator
 or Blender UI changes were needed.
+
+## Blender UI review
+
+See the [shared-building branch guide](../branch-agnostic-face.md) and
+[task 004](004-blender-building-editor-sync.md) for the manual verification
+steps. Operator integration passed in Blender 5.3.1. Visual review remains
+tracked under task 004.

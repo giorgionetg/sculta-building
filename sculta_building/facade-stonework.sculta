@@ -8,3 +8,21 @@ def bossed_quoin_zone(l,r,b,h,course,widths,period,p,joint,L,ms,me,op,z,tw,qs,qe
     rust_quoin_zone(l,r,b,h,course,widths,period,p*0.70,joint,L,ms,me,op,z,tw,qs,qe,ql,qshort),
     rust_quoin_zone(l,r,b,h,course,widths,period,p,joint*2.8,L,ms,me,op,z,tw,qs,qe,ql,qshort)
 ])
+# Optional finishes and boundary cornices. Heights use the structural floor datum.
+# Cut the same clear openings as the wall, including arches and doors.
+def finish_mask(m,op,z,p,th)=cut_safe(m,[opening_shape(c,w,h,z+s,sh,arch_rise(w,sh,r),-p-0.1,th+0.1) for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in op])
+def finish_smooth(l,r,b,h,p,L,ms,me,op,z,th)=finish_mask(strip(l,r,-p,0.002,b,h,L,ms,me),op,z,p,th)
+def finish_course_rows(l,r,b,h,course,p,joint,L,ms,me)=add([strip(l,r,-p,0.002,b+j*course+min(joint/2,(h-j*course)/4),min(h,(j+1)*course)-j*course-min(joint/2,(h-j*course)/4)-min(joint/2,(h-j*course)/4),L,ms,me) for j in range(ceil(h/course))])
+def finish_courses(l,r,b,h,course,p,joint,L,ms,me,op,z,th)=finish_mask(finish_course_rows(l,r,b,h,course,p,joint,L,ms,me),op,z,p,th)
+def finish_staggered(l,r,b,h,course,widths,period,p,joint,L,ms,me,op,z,th)=finish_mask(add([rust_row(l,r,b+j*course+min(joint/2,(h-j*course)/4),min(b+h,b+(j+1)*course)-min(joint/2,(h-j*course)/4),p+0.002,L,ms,me,widths,period,(j%2)*sum([w*eq(len(pre),0) for (w,pre) in widths])/2,joint) for j in range(ceil(h/course))]) | move(0,0.002,0),op,z,p,th)
+def finish_bossed(l,r,b,h,course,widths,period,p,joint,L,ms,me,op,z,th)=add([finish_staggered(l,r,b,h,course,widths,period,p*0.70,joint,L,ms,me,op,z,th),finish_staggered(l,r,b,h,course,widths,period,p,joint*2.8,L,ms,me,op,z,th)])
+# Each profile is (offset from top, height, projection).
+def boundary_profile(L,ms,me,z,h,profiles,dentils_on,brackets_on,p)=add([strip(0,L,-projection,0.002,z+h+offset,ph,L,ms,me) for (offset,ph,projection) in profiles]+[dentils(L,z,h,p) for j in range(dentils_on)]+[cornice_console(L*(j+0.5)/max(1,floor(L/0.54)),z+h-0.88,p) for j in range(max(1,floor(L/0.54))*brackets_on)])
+# Rounded connections follow the same radial offsets as the tangent faces.
+def corner_finish_courses(center,angle,sweep,r,z,h,course,p,joint)=add([corner_strip(center,angle,sweep,r,p,-0.002,z+j*course+min(joint/2,(h-j*course)/4),min(h,(j+1)*course)-j*course-2*min(joint/2,(h-j*course)/4)) for j in range(ceil(h/course))])
+def finish_prefix(widths,j)=sum([sum(pre)*eq(len(pre),j%len(widths)) for (w,pre) in widths])
+def finish_width(widths,j)=sum([w*eq(len(pre),j%len(widths)) for (w,pre) in widths])
+def corner_finish_row(center,angle,sweep,r,z,h,p,joint,widths,period,phase)=add([corner_section(center,angle,sweep,r,p,-0.002,z,h,max(0,floor(j/len(widths))*period+finish_prefix(widths,j)-phase)/max(0.001,r*rad(sweep)),min(r*rad(sweep),floor(j/len(widths))*period+finish_prefix(widths,j)+finish_width(widths,j)-phase-joint)/max(0.001,r*rad(sweep))) for j in range(sum([max(0,ceil((r*rad(sweep)+phase-sum(pre)-joint)/period)) for (w,pre) in widths]))])
+def corner_finish_staggered(center,angle,sweep,r,z,h,course,widths,period,p,joint)=add([corner_finish_row(center,angle,sweep,r,z+j*course+min(joint/2,(h-j*course)/4),min(h,(j+1)*course)-j*course-2*min(joint/2,(h-j*course)/4),p,joint,widths,period,(j%2)*sum([w*eq(len(pre),0) for (w,pre) in widths])/2) for j in range(ceil(h/course))])
+def corner_finish_bossed(center,angle,sweep,r,z,h,course,widths,period,p,joint)=add([corner_finish_staggered(center,angle,sweep,r,z,h,course,widths,period,p*0.70,joint),corner_finish_staggered(center,angle,sweep,r,z,h,course,widths,period,p,joint*2.8)])
+def corner_boundary_profile(center,angle,sweep,r,z,h,profiles,dentils_on,brackets_on,p)=add([corner_strip(center,angle,sweep,r,projection,-0.002,z+h+offset,ph) for (offset,ph,projection) in profiles]+[corner_place(box(0.13,p*0.70,0.13,at=(0,-p*0.46,z+h-0.185)),center,angle,sweep,r,(j+0.5)/max(1,floor(r*rad(sweep)/0.38))) for j in range(max(1,floor(r*rad(sweep)/0.38))*dentils_on)]+[corner_place(cornice_console(0,z+h-0.88,p),center,angle,sweep,r,(j+0.5)/max(1,floor(r*rad(sweep)/0.54))) for j in range(max(1,floor(r*rad(sweep)/0.54))*brackets_on)])

@@ -1,0 +1,536 @@
+{
+  "schema_version": 1,
+  "id": "building-sculta-comparison",
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "base_z": 0,
+  "source": {
+    "kind": "manual"
+  },
+  "perimeter": {
+    "vertices": {
+      "vertex-1": [
+        -6.75,
+        0
+      ],
+      "vertex-2": [
+        6.75,
+        0
+      ],
+      "vertex-3": [
+        6.75,
+        10.2
+      ],
+      "vertex-4": [
+        -6.75,
+        10.2
+      ]
+    },
+    "sides": [
+      {
+        "id": "side-1",
+        "from": "vertex-1",
+        "to": "vertex-2"
+      },
+      {
+        "id": "side-2",
+        "from": "vertex-2",
+        "to": "vertex-3"
+      },
+      {
+        "id": "side-3",
+        "from": "vertex-3",
+        "to": "vertex-4"
+      },
+      {
+        "id": "side-4",
+        "from": "vertex-4",
+        "to": "vertex-1"
+      }
+    ]
+  },
+  "floors": [
+    {
+      "id": "floor-1",
+      "height": 6.55
+    },
+    {
+      "id": "floor-2",
+      "height": 4.65
+    },
+    {
+      "id": "floor-3",
+      "height": 4.05
+    },
+    {
+      "id": "floor-4",
+      "height": 3.65
+    }
+  ],
+  "facades": [
+    {
+      "id": "facade-1",
+      "side_id": "side-1",
+      "style": "roman-umbertine",
+      "wall_thickness": 0.45,
+      "floor_details": [
+        {
+          "floor_id": "floor-1",
+          "sections": [
+            {
+              "id": "section-1-1",
+              "start": 0,
+              "end": 13.5,
+              "openings": [
+                {
+                  "center": 2.25,
+                  "width": 1.35,
+                  "height": 2.52,
+                  "sill": 3.183
+                },
+                {
+                  "center": 6.75,
+                  "width": 2.22,
+                  "height": 4.35,
+                  "sill": 0,
+                  "kind": "door",
+                  "shape": "rectangular"
+                },
+                {
+                  "center": 11.25,
+                  "width": 1.35,
+                  "height": 2.52,
+                  "sill": 3.183
+                }
+              ]
+            }
+          ],
+          "classic_cornice": false,
+          "plinth": {
+            "height": 6.54,
+            "color": [
+              0.86,
+              0.79,
+              0.67
+            ],
+            "projection": 0.036,
+            "panel_width": 100,
+            "joint": 0.0001
+          },
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.16
+          }
+        },
+        {
+          "floor_id": "floor-2",
+          "sections": [
+            {
+              "id": "section-1-2",
+              "start": 0,
+              "end": 13.5,
+              "openings": [
+                {
+                  "center": 2.25,
+                  "width": 1.42,
+                  "height": 2.55,
+                  "sill": 1.143,
+                  "shape": "rectangular",
+                  "decoration": "triangular_pediment"
+                },
+                {
+                  "center": 6.75,
+                  "width": 1.42,
+                  "height": 2.55,
+                  "sill": 1.143,
+                  "shape": "rectangular",
+                  "decoration": "triangular_pediment"
+                },
+                {
+                  "center": 11.25,
+                  "width": 1.42,
+                  "height": 2.55,
+                  "sill": 1.143,
+                  "shape": "rectangular",
+                  "decoration": "triangular_pediment"
+                }
+              ],
+              "rustication": [
+                {
+                  "course_height": 0.42,
+                  "block_widths": [
+                    1.21
+                  ],
+                  "profile": "bossed",
+                  "color": [
+                    0.86,
+                    0.79,
+                    0.67
+                  ],
+                  "projection": 0.09,
+                  "joint": 0.025
+                }
+              ]
+            }
+          ],
+          "classic_cornice": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.16
+          }
+        },
+        {
+          "floor_id": "floor-3",
+          "sections": [
+            {
+              "id": "section-1-3",
+              "start": 0,
+              "end": 13.5,
+              "openings": [
+                {
+                  "center": 2.25,
+                  "width": 1.21,
+                  "height": 2.05,
+                  "sill": 1.081,
+                  "shape": "rectangular",
+                  "decoration": "none"
+                },
+                {
+                  "center": 6.75,
+                  "width": 1.21,
+                  "height": 2.05,
+                  "sill": 1.081,
+                  "shape": "rectangular",
+                  "decoration": "none"
+                },
+                {
+                  "center": 11.25,
+                  "width": 1.21,
+                  "height": 2.05,
+                  "sill": 1.081,
+                  "shape": "rectangular",
+                  "decoration": "none"
+                }
+              ]
+            }
+          ],
+          "classic_cornice": true,
+          "cornice_profile": "original",
+          "cornice_projection": 0.68,
+          "cornice_brackets": false
+        },
+        {
+          "floor_id": "floor-4",
+          "sections": [
+            {
+              "id": "section-1-4",
+              "start": 0,
+              "end": 13.5,
+              "openings": [
+                {
+                  "center": 2.25,
+                  "width": 1.2,
+                  "height": 2.16,
+                  "sill": 0.7085,
+                  "shape": "rectangular",
+                  "decoration": "none"
+                },
+                {
+                  "center": 6.75,
+                  "width": 1.2,
+                  "height": 2.16,
+                  "sill": 0.7085,
+                  "shape": "round_arch",
+                  "decoration": "none",
+                  "balcony": 0.53,
+                  "parapet": "iron"
+                },
+                {
+                  "center": 11.25,
+                  "width": 1.2,
+                  "height": 2.16,
+                  "sill": 0.7085,
+                  "shape": "rectangular",
+                  "decoration": "none"
+                }
+              ],
+              "pilasters": [
+                0.215,
+                4.5,
+                9,
+                13.285
+              ],
+              "pilaster_width": 0.31
+            }
+          ],
+          "classic_cornice": false,
+          "cornice_brackets": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.35
+          }
+        }
+      ]
+    },
+    {
+      "id": "facade-2",
+      "side_id": "side-2",
+      "style": "roman-umbertine",
+      "wall_thickness": 0.45,
+      "floor_details": [
+        {
+          "floor_id": "floor-1",
+          "sections": [
+            {
+              "id": "section-2-1",
+              "start": 0,
+              "end": 10.2,
+              "openings": []
+            }
+          ],
+          "classic_cornice": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.16
+          }
+        },
+        {
+          "floor_id": "floor-2",
+          "sections": [
+            {
+              "id": "section-2-2",
+              "start": 0,
+              "end": 10.2,
+              "openings": []
+            }
+          ],
+          "classic_cornice": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.16
+          }
+        },
+        {
+          "floor_id": "floor-3",
+          "sections": [
+            {
+              "id": "section-2-3",
+              "start": 0,
+              "end": 10.2,
+              "openings": []
+            }
+          ],
+          "classic_cornice": true,
+          "cornice_profile": "original",
+          "cornice_projection": 0.68,
+          "cornice_brackets": false
+        },
+        {
+          "floor_id": "floor-4",
+          "sections": [
+            {
+              "id": "section-2-4",
+              "start": 0,
+              "end": 10.2,
+              "openings": []
+            }
+          ],
+          "classic_cornice": false,
+          "cornice_brackets": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.35
+          }
+        }
+      ]
+    },
+    {
+      "id": "facade-3",
+      "side_id": "side-3",
+      "style": "roman-umbertine",
+      "wall_thickness": 0.45,
+      "floor_details": [
+        {
+          "floor_id": "floor-1",
+          "sections": [
+            {
+              "id": "section-3-1",
+              "start": 0,
+              "end": 13.5,
+              "openings": []
+            }
+          ],
+          "classic_cornice": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.16
+          }
+        },
+        {
+          "floor_id": "floor-2",
+          "sections": [
+            {
+              "id": "section-3-2",
+              "start": 0,
+              "end": 13.5,
+              "openings": []
+            }
+          ],
+          "classic_cornice": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.16
+          }
+        },
+        {
+          "floor_id": "floor-3",
+          "sections": [
+            {
+              "id": "section-3-3",
+              "start": 0,
+              "end": 13.5,
+              "openings": []
+            }
+          ],
+          "classic_cornice": true,
+          "cornice_profile": "original",
+          "cornice_projection": 0.68,
+          "cornice_brackets": false
+        },
+        {
+          "floor_id": "floor-4",
+          "sections": [
+            {
+              "id": "section-3-4",
+              "start": 0,
+              "end": 13.5,
+              "openings": []
+            }
+          ],
+          "classic_cornice": false,
+          "cornice_brackets": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.35
+          }
+        }
+      ]
+    },
+    {
+      "id": "facade-4",
+      "side_id": "side-4",
+      "style": "roman-umbertine",
+      "wall_thickness": 0.45,
+      "floor_details": [
+        {
+          "floor_id": "floor-1",
+          "sections": [
+            {
+              "id": "section-4-1",
+              "start": 0,
+              "end": 10.2,
+              "openings": []
+            }
+          ],
+          "classic_cornice": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.16
+          }
+        },
+        {
+          "floor_id": "floor-2",
+          "sections": [
+            {
+              "id": "section-4-2",
+              "start": 0,
+              "end": 10.2,
+              "openings": []
+            }
+          ],
+          "classic_cornice": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.16
+          }
+        },
+        {
+          "floor_id": "floor-3",
+          "sections": [
+            {
+              "id": "section-4-3",
+              "start": 0,
+              "end": 10.2,
+              "openings": []
+            }
+          ],
+          "classic_cornice": true,
+          "cornice_profile": "original",
+          "cornice_projection": 0.68,
+          "cornice_brackets": false
+        },
+        {
+          "floor_id": "floor-4",
+          "sections": [
+            {
+              "id": "section-4-4",
+              "start": 0,
+              "end": 10.2,
+              "openings": []
+            }
+          ],
+          "classic_cornice": false,
+          "cornice_brackets": false,
+          "transition": {
+            "kind": "single",
+            "at": "top",
+            "projection": 0.35
+          }
+        }
+      ]
+    }
+  ],
+  "corners": [
+    {
+      "incoming_facade_id": "facade-1",
+      "outgoing_facade_id": "facade-2"
+    },
+    {
+      "incoming_facade_id": "facade-2",
+      "outgoing_facade_id": "facade-3"
+    },
+    {
+      "incoming_facade_id": "facade-3",
+      "outgoing_facade_id": "facade-4"
+    },
+    {
+      "incoming_facade_id": "facade-4",
+      "outgoing_facade_id": "facade-1"
+    }
+  ],
+  "roof_terrace": {
+    "parapet_height": 0.05,
+    "thickness": 0.45,
+    "deck_inset": 0.4,
+    "deck_thickness": 0.2,
+    "deck_color": [
+      0.75,
+      0.43,
+      0.29
+    ]
+  }
+}

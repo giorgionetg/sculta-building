@@ -23,7 +23,10 @@ For a guided English walkthrough of all implemented features, read the
 [practical tutorial](docs/tutorial.md) or choose **Open tutorial**
 in Blender’s Sculta sidebar. Local examples live in the ignored `tmp/examples/`.
 
-The proposed [shared parametric model](docs/proposals/parametric-model.md) describes
+The [branch guide and manual verification workflow](docs/branch-agnostic-face.md)
+cover the shared-building editor and tasks 001–006.
+
+The [shared parametric model](docs/proposals/parametric-model.md) describes
 the CAD and OSM workflows and their connection to the Sculta generator.
 
 ## Develop

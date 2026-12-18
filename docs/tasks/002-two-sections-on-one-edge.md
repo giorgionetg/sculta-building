@@ -22,3 +22,10 @@ their opening dimensions and placement in the generated glass recipes.
 ## Boundary
 Stop before modifying the Blender editor, edge regeneration or the existing
 generator. This task checks recipe source output, not Blender geometry.
+
+## Blender UI review
+
+See the [shared-building branch guide](../branch-agnostic-face.md) and
+[task 004](004-blender-building-editor-sync.md) for the manual verification
+steps. Operator integration passed in Blender 5.3.1. Visual review remains
+tracked under task 004.

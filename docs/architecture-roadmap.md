@@ -148,8 +148,9 @@ and configure the target engine's LOD system explicitly.
 | Capability | Status |
 | --- | --- |
 | Parametric facade generation and editor | Available, with limited section controls |
-| Shared composition axes and dimensional checks | Available for straight fronts with one section per floor |
-| Connected convex perimeter configurations | Available as a helper; automatic building-wide edit synchronization is pending |
+| Shared composition axes and dimensional checks | Available for straight fronts with matching section spans across floors |
+| Connected convex perimeter configurations | Shared-building editor available; interactive verification remains open in task 004 |
+| Shared section grids | Available for matching spans across floors |
 | Intermediate and distant LOD generation | Available for the original building generator |
 | Color, normal and roughness baking | Available through Cycles for the original LOD workflow |
 | GLB export of a selected LOD | Available for supported original buildings |
