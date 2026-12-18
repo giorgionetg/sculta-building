@@ -116,6 +116,8 @@ def selected_boundary_facades(context, obj):
     layer = bm.edges.layers.int.get("sculta_edge_id")
     if layer is None:
         layer = bm.edges.layers.int.new("sculta_edge_id")
+        # Adding a BMesh custom-data layer invalidates existing edge references.
+        selected = [edge for edge in bm.edges if edge.select]
     used = {edge[layer] for edge in bm.edges if edge[layer] > 0}
     next_id = max(used, default=0) + 1
     result = []
