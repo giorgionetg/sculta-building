@@ -170,6 +170,29 @@ def generate(config):
                 raise ValueError("Roof terrace dimensions must be positive")
             if "footprint" in roof and len(roof["footprint"])<3:
                 raise ValueError("Roof terrace requires a closed footprint")
+            thickness=roof.get("thickness",0.35)
+            inset=roof.get("deck_inset",thickness-0.05)
+            if not math.isfinite(inset) or not 0 < inset <= thickness:
+                raise ValueError("Roof deck inset must be positive and within the parapet thickness")
+            if "footprint" in roof:
+                points=roof["footprint"]
+                if any(len(p)!=2 or not all(math.isfinite(v) for v in p) for p in points):
+                    raise ValueError("Roof footprint requires finite XY coordinates")
+                for i,p in enumerate(points):
+                    a,b=points[i-1],points[(i+1)%len(points)]
+                    u,v=(p[0]-a[0],p[1]-a[1]),(b[0]-p[0],b[1]-p[1])
+                    if u[0]*v[1]-u[1]*v[0]<=1e-8:
+                        raise ValueError("Roof footprint must be strictly convex and counterclockwise")
+                    lu,lv=math.hypot(*u),math.hypot(*v)
+                    n1,n2=(-u[1]/lu,u[0]/lu),(-v[1]/lv,v[0]/lv)
+                    bis=(n1[0]+n2[0],n1[1]+n2[1])
+                    scale=inset/(bis[0]*n1[0]+bis[1]*n1[1])
+                    q=(p[0]+bis[0]*scale,p[1]+bis[1]*scale)
+                    for j,start in enumerate(points):
+                        end=points[(j+1)%len(points)]
+                        cross=(end[0]-start[0])*(q[1]-start[1])-(end[1]-start[1])*(q[0]-start[0])
+                        if cross < inset*math.dist(start,end)-1e-6:
+                            raise ValueError("Roof deck inset collapses the footprint")
         n=vertex_count(path)-1
         for i in range(n):
             name=path.get("segments",{}).get(str(i),{}).get("axis_grid")
@@ -329,7 +352,7 @@ def generate(config):
         cornice_at_top=path.get("classic_cornice",False) and (
             transition is None or transition.get("at","top")=="base")
         is_top=(path["level"]==top_level if storeys else abs(z+h-top_z)<1e-6)
-        if cornice_at_top and is_top:
+        if cornice_at_top and is_top and not path.get("roof_terrace"):
             # One roof elevation for all segments, even with different window layouts.
             for si in range(len(pts)-1):
                 top_segment=path.get("segments",{}).get(str(si),{})
@@ -352,9 +375,13 @@ def generate(config):
         parapet=literal(roof.get("parapet_height",1.1)) if roof else "0"
         cornice_H=f"({roof_H}+{parapet})" if roof else roof_H
         if roof and "footprint" in roof:
-            polygon=literal([tuple(p) for p in roof["footprint"]])
+            points=[tuple(p) for p in roof["footprint"]]
+            corners=[(points[i-1],p,points[(i+1)%len(points)]) for i,p in enumerate(points)]
+            polygon=literal(corners)
             depth=literal(roof.get("deck_thickness",0.24))
-            emit("terrace",f"slab({polygon},({Z}+{roof_H}-{depth}),{depth})")
+            inset=literal(roof.get("deck_inset",roof.get("thickness",0.35)-0.05))
+            color=literal(tuple(roof.get("deck_color",(0.22,0.29,0.30))))
+            emit("terrace",f"roof_terrace_deck({polygon},{inset},({Z}+{roof_H}-{depth}),{depth}) | mat(color={color})")
         def rounded_spec(pth):
             if "rounded_corners" in pth:
                 return pth["rounded_corners"]
@@ -476,7 +503,8 @@ def generate(config):
                 decor=DECOR[layout.get("decoration","none")]
                 # Leave room for the frame, crown, slab and plaster.
                 head=literal(max(layout.get("headroom", 0.75),
-                                 0.70 + layout.get("pediment_rise", 0.42) if decor else 0.75))
+                                 0.70 + layout.get("pediment_rise", 0.42) if decor else 0.75,
+                                 (2.10 if decor else 1.90) if cornice_at_top and is_top and not path.get("roof_terrace") else 0))
                 vertical=layout.get("vertical_layout","legacy")
                 if vertical not in ("legacy","historic"):
                     raise ValueError("Unknown vertical layout")
@@ -486,9 +514,11 @@ def generate(config):
                     raise ValueError("Unknown band style")
                 if vertical=="historic":
                     level=literal(path.get("level",0))
-                    roof_head=literal(max(float(head), layout.get("headroom", 1.90 + 0.20*bool(decor)))) if cornice_at_top else head
+                    roof_head=literal(max(float(head), layout.get("headroom", 1.90 + 0.20*bool(decor)))) if cornice_at_top and not path.get("roof_terrace") else head
                     args=f"{L},{H},{count},{level},{override('sill')},{roof_head},{shape},{decor},{override('pediment_rise')}"
-                    opener="historic_open_cornice" if cornice_at_top else "historic_open"
+                    opener="historic_open_cornice" if cornice_at_top and not path.get("roof_terrace") else "historic_open"
+                    if path.get("roof_terrace"):
+                        args=f"{L},{H},{count},{level},{override('sill')},{override('headroom')},{shape},{decor},{override('pediment_rise')}"
                     layout_expr=f"[{fit_layout(f'{opener}({args},j)')} for j in range({count})]"
                 elif profile=="roman-umbertine":
                     level=literal(path.get("level",0))

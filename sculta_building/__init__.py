@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Sculta Building",
     "author": "Sculta Building",
-    "version": (0, 6, 6),
+    "version": (0, 6, 9),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > Sculta",
     "category": "Add Mesh",
@@ -408,7 +408,7 @@ def regenerate_selected_facade(context):
     return edge["edge_id"]
 
 
-def block_facade_config(obj, storey_heights=(1.4, 4.2, 4.0, 3.6), bays=4):
+def block_facade_config(obj, storey_heights=(1.4, 4.2, 4.0, 3.6), bays=4, roof_terrace=False):
     """Build a full-block contract from one horizontal ngon perimeter mesh."""
     if obj.type != "MESH" or obj.mode != "OBJECT":
         raise ValueError("Select one perimeter mesh in Object Mode.")
@@ -472,6 +472,8 @@ def block_facade_config(obj, storey_heights=(1.4, 4.2, 4.0, 3.6), bays=4):
                           [1.4,4.6,3.8] if pattern == 1 else
                           [1.4,3.6,3.6,3.2,2.8] if pattern == 2 else
                           [1.4,4.0,3.6,3.0])
+        if roof_terrace:
+            front_heights = heights
         segments = {"0": {"bays": bays}}
         if pattern == 0:
             segments["0"].pop("bays", None)
@@ -506,6 +508,21 @@ def block_facade_config(obj, storey_heights=(1.4, 4.2, 4.0, 3.6), bays=4):
             if level == len(front_heights)-1:
                 path["classic_cornice"] = True
                 path["cornice_brackets"] = True
+                if roof_terrace:
+                    path["roof_terrace"] = {"parapet_height": 1.2, "thickness": .45,
+                                             "deck_inset": .4, "deck_thickness": .24}
+                    if run_index == 0:
+                        path["roof_terrace"]["footprint"] = points
+            if roof_terrace:
+                prev, following = points[run_index-1], points[(run_index+2)%len(points)]
+                u, v = (start[0]-prev[0], start[1]-prev[1]), (end[0]-start[0], end[1]-start[1])
+                w = (following[0]-end[0], following[1]-end[1])
+                def interior(a, b):
+                    return 180-math.degrees(math.atan2(a[0]*b[1]-a[1]*b[0], a[0]*b[0]+a[1]*b[1]))
+                top = base_z+sum(heights)
+                path["neighbors"] = {
+                    "start": {"angle": interior(u,v), "length": math.hypot(*u), "height": top},
+                    "end": {"angle": interior(v,w), "length": math.hypot(*w), "height": top}}
             if level > 0:
                 path["segments"]["0"].pop("bays", None)
                 path["segments"]["0"]["composition"] = {
@@ -527,7 +544,7 @@ def generate_block_facades(context):
     source = context.active_object
     if context.mode != "OBJECT":
         raise ValueError("Generate a complete block from Object Mode.")
-    config = block_facade_config(source)
+    config = block_facade_config(source, roof_terrace=context.scene.sculta_building.roof_terrace)
     output_root = Path(bpy.path.abspath("//sculta_facades")) if bpy.data.filepath else Path.home() / "Documents" / "sculta_facades"
     output_root.mkdir(parents=True, exist_ok=True)
     run_id = time.strftime("%Y%m%d-%H%M%S")
@@ -747,6 +764,7 @@ class SCULTA_Preferences(bpy.types.AddonPreferences):
 
 
 class SCULTA_Settings(bpy.types.PropertyGroup):
+    roof_terrace: BoolProperty(name="Walkable roof terrace", default=True)
     show_presets: BoolProperty(name="Building and block presets", default=False, options={"SKIP_SAVE"})
     show_perimeter: BoolProperty(name="Generate from perimeter", default=False, options={"SKIP_SAVE"})
     show_edge_tools: BoolProperty(name="Boundary edge tools", default=False, options={"SKIP_SAVE"})
@@ -1207,6 +1225,7 @@ class SCULTA_PT_panel(bpy.types.Panel):
         box = layout.box()
         disclosure(box, "show_perimeter")
         if options.show_perimeter:
+            box.prop(options, "roof_terrace")
             box.operator("sculta.block_facades")
             box.operator("sculta.facade_json")
             disclosure(box, "show_edge_tools")

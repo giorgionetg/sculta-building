@@ -168,6 +168,21 @@ ID. In building-local Z, the bottom of the first floor is `base_z`. The bottom
 of each subsequent floor is the previous floor's top. Each top is its bottom
 plus its height. Shared elevations follow from this sequence on every facade.
 
+For example, changing only `floor-2.height` from 3.8 to 4.2 m gives the
+following building-local elevations for all four facades. Each pair is the
+bottom and top of the floor in metres.
+
+| Floor | Original | After the change |
+| --- | --- | --- |
+| floor-1 | 0–4.5 | 0–4.5 |
+| floor-2 | 4.5–8.3 | 4.5–8.7 |
+| floor-3 | 8.3–11.9 | 8.7–12.3 |
+| floor-4 | 11.9–15.3 | 12.3–15.7 |
+
+The height is stored once in `floors`. Each facade uses the same floor order
+and references floor details by ID, so no facade-specific elevation changes
+are needed.
+
 Opening coordinates are relative to the section start. Sections use intervals
 in meters along the facade. The translator must convert these coordinates into
 the Sculta contract and verify that subdivision preserves joins. Subrecipes

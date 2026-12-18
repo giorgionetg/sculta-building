@@ -22,6 +22,9 @@ def dot_turn(a,b,c)=(px(b)-px(a))*(px(c)-px(b))+(py(b)-py(a))*(py(c)-py(b))
 def shift(a,b,c)=((px(b)-px(a))*(py(c)-py(b))-(py(b)-py(a))*(px(c)-px(b)))/max(0.000001,dist(a,b)*dist(b,c)+dot_turn(a,b,c))
 def place(m,a,b)=m | rot(0,0,bearing(a,b)) | move(px(a),py(a),0)
 def slab(poly,z,h)=extrude2d(poly,z,z+h)
+# The deck overlaps the inner wall face while staying clear of the exterior.
+# Each triple contains the previous, current and next CCW footprint vertex.
+def roof_terrace_deck(corners,inset,z,h)=slab([offset_corner(a,b,c,inset) for (a,b,c) in corners],z,h)
 def profile(poly,outer,inner)=extrude2d(poly,-inner,-outer) | rot(90,0,0)
 def rect2(l,r,b,t)=[(l,b),(r,b),(r,t),(l,t)]
 def panel(l,r,b,t,outer,inner)=profile(rect2(l,r,b,t),outer,inner)

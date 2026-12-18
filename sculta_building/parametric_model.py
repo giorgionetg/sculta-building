@@ -41,6 +41,7 @@ def translate(model):
             raise ValueError("Floor height must exceed 0.2")
         elevations[fid] = (z, h)
         z += h
+    building_top = z
 
     perimeter = model.get("perimeter", {})
     vertices = perimeter.get("vertices", {})
@@ -62,6 +63,12 @@ def translate(model):
         if area <= 0:
             raise ValueError("Perimeter must be counterclockwise")
     facades = index_by_id(model.get("facades", []), "facade")
+    roof = model.get("roof_terrace")
+    roof_owner = None
+    if roof:
+        if not ring or len(facades) != len(ring) or {f.get("side_id") for f in facades.values()} != set(sides):
+            raise ValueError("A roof terrace requires one facade per perimeter side")
+        roof_owner = next(iter(facades))
     result = {}
     for fid, facade in facades.items():
         side = sides.get(facade.get("side_id"))
@@ -94,6 +101,13 @@ def translate(model):
             path = {k: copy.deepcopy(v) for k, v in detail.items()
                     if k not in ("floor_id", "sections")}
             path.update(id=f"{fid}:{floor_id}", level=level, z=z, height=h)
+            if roof and level == len(floors)-1:
+                path["classic_cornice"] = True
+                path["roof_terrace"] = copy.deepcopy(roof)
+                path["roof_terrace"].setdefault("thickness", config["wall_thickness"])
+                path["roof_terrace"].pop("footprint", None)
+                if fid == roof_owner:
+                    path["roof_terrace"]["footprint"] = [list(points[s["from"]]) for s in ring]
             if not sections:
                 path.update(points=[list(a), list(b)], segments={"0": {"openings": []}})
             else:
@@ -145,9 +159,9 @@ def translate(model):
             raise ValueError("Only convex facade corners are currently supported")
         angle = math.degrees(math.pi-turn)
         for path in result[incoming["id"]]["facades"]:
-            path.setdefault("neighbors", {})["end"] = {"angle": angle, "length": math.dist(b, c), "height": z}
+            path.setdefault("neighbors", {})["end"] = {"angle": angle, "length": math.dist(b, c), "height": building_top}
         for path in result[outgoing["id"]]["facades"]:
-            path.setdefault("neighbors", {})["start"] = {"angle": angle, "length": math.dist(a, b), "height": z}
+            path.setdefault("neighbors", {})["start"] = {"angle": angle, "length": math.dist(a, b), "height": building_top}
     return result
 
 

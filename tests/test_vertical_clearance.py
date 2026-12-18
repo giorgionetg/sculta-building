@@ -9,6 +9,14 @@ spec.loader.exec_module(facade)
 
 
 class ClearanceTest(unittest.TestCase):
+    def test_classic_cornice_reserves_headroom_for_legacy_layout(self):
+        config = {"style": "roman-umbertine", "facades": [
+            {"id": "top", "points": [[0, 0], [18, 0]], "z": 12,
+             "height": 3.4, "level": 3, "classic_cornice": True,
+             "segments": {"0": {"composition": {"bays": 4}}}}]}
+        source = "\n".join(facade.generate(config).values())
+        self.assertRegex(source, r"profile_open\([^\n]*,1\.9,j\)")
+
     def test_pediment_reserves_more_space_than_plain_window(self):
         config = {"style": "roman-umbertine", "facades": [
             {"id": "front", "points": [[0, 0], [18, 0]], "z": 0,

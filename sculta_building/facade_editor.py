@@ -67,7 +67,7 @@ def set_floor(item, path, index):
         item.door_center = math.dist(*path["points"][:2]) / 2
 
 
-ROOF_KEYS = ("classic_cornice", "cornice_brackets", "cornice_profile", "cornice_projection")
+ROOF_KEYS = ("classic_cornice", "cornice_brackets", "cornice_profile", "cornice_projection", "roof_terrace")
 
 
 def take_roof(item):
