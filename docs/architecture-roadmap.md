@@ -10,6 +10,21 @@ the same design.
 This document records the intended architecture and development sequence.
 It does not imply that the proposed features are already implemented.
 
+## Blender verification
+
+- [ ] Rigenerazione per bordo — local command succeeded in Blender on 2026-12-18;
+  full before/after geometry comparison of the adjacent facade remains unconfirmed.
+  Local regeneration changed edge 1's facade from 3 to 5 bays and from
+  3.6 m to 5 m. The adjacent facade retained its parameters and the outline
+  retained its vertices. After saving and reopening, edge 1 still resolved
+  to its facade and both facade geometry hashes matched the saved state. The
+  adjacent facade retained its parameters, but its pre-edit hash was not recorded
+  in the test result.
+  The test used pre-initialized edge IDs after initial generation hit a
+  `ReferenceError` on first creation of the BMesh ID layer.
+- [ ] Two different sections on the same edge — separate requirement,
+  not covered by this test.
+
 ## Design principles
 
 - The building model is the source of truth. Generated meshes and baked maps
