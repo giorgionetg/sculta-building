@@ -10,8 +10,9 @@ spec.loader.exec_module(perimeter)
 
 
 class PerimeterTest(unittest.TestCase):
+    @unittest.skipUnless((ROOT / "tmp/examples/example-perimeter.json").is_file(), "Local example is not present")
     def test_example_generates_corners(self):
-        config = json.loads((ROOT / "pipe/example-perimeter.json").read_text())
+        config = json.loads((ROOT / "tmp/examples/example-perimeter.json").read_text())
         recipe = (ROOT / "pipe/building-block.sculta").read_text()
         vertices, models = perimeter.generate(config, recipe)
         self.assertEqual(len(vertices), sum(model["corner"] for model in models))

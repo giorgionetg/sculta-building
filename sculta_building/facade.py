@@ -25,6 +25,32 @@ def literal(value):
 
 
 def generate(config):
+    # Connected roof terraces may contain several independent straight fronts.
+    # Compile each front's floors together, as the Blender facade editor does,
+    # so the Sculta macro limit is not consumed by unrelated front bindings.
+    paths = config.get("facades", [])
+    if (any(p.get("roof_terrace") for p in paths)
+            and not config.get("connections") and "composition_grid" not in config
+            and all("points" in p and not any(k in p for k in ("align_to", "setback"))
+                    for p in paths)):
+        fronts = {}
+        for path in paths:
+            fronts.setdefault(tuple(tuple(p) for p in path["points"]), []).append(path)
+        if len(fronts) > 1:
+            parts, counts = {}, {}
+            for front in fronts.values():
+                for name, code in generate({**config, "facades": front}).items():
+                    group = name.rsplit("_", 1)[0]
+                    index = counts.get(group, 0)
+                    counts[group] = index + 1
+                    parts[f"{group}_{index}"] = code
+            return parts
+    if "composition_grid" in config:
+        try:
+            from .composition_grid import resolve_grid
+        except ImportError:
+            from composition_grid import resolve_grid
+        config = resolve_grid(config)
     style = config.get("style","roman-umbertine")
     style_id = STYLES[style]
     thickness = config.get("wall_thickness",0.45)
@@ -116,6 +142,10 @@ def generate(config):
     for name,grid in grids.items():
         if not isinstance(grid.get("bays"),int) or grid["bays"]<1:
             raise ValueError(f"Axis grid {name} requires a positive bay count")
+        if "positions" in grid:
+            xs = grid["positions"]
+            if len(xs) != grid["bays"] or any(b <= a for a, b in zip(xs, xs[1:])):
+                raise ValueError(f"Axis grid {name} requires ordered positions.")
 
     def front_key(path,i):
         if "align_to" in path:
@@ -131,6 +161,15 @@ def generate(config):
 
     front_grids={}
     for path in config["facades"]:
+        roof=path.get("roof_terrace")
+        if roof:
+            if not path.get("classic_cornice"):
+                raise ValueError("A roof terrace requires a top cornice")
+            if min(roof.get("parapet_height",1.1),roof.get("thickness",0.35),
+                   roof.get("deck_thickness",0.24))<=0:
+                raise ValueError("Roof terrace dimensions must be positive")
+            if "footprint" in roof and len(roof["footprint"])<3:
+                raise ValueError("Roof terrace requires a closed footprint")
         n=vertex_count(path)-1
         for i in range(n):
             name=path.get("segments",{}).get(str(i),{}).get("axis_grid")
@@ -309,6 +348,13 @@ def generate(config):
                 roof_H=f"max({roof_H},historic_roof_height({lv},{structural_H},{sl},{hd},{dc}))"
             if roof_H!=structural_H:
                 roof_H=bind(prefix+"roofh",roof_H)
+        roof=path.get("roof_terrace") if is_top else None
+        parapet=literal(roof.get("parapet_height",1.1)) if roof else "0"
+        cornice_H=f"({roof_H}+{parapet})" if roof else roof_H
+        if roof and "footprint" in roof:
+            polygon=literal([tuple(p) for p in roof["footprint"]])
+            depth=literal(roof.get("deck_thickness",0.24))
+            emit("terrace",f"slab({polygon},({Z}+{roof_H}-{depth}),{depth})")
         def rounded_spec(pth):
             if "rounded_corners" in pth:
                 return pth["rounded_corners"]
@@ -374,11 +420,28 @@ def generate(config):
             L=bind(prefix+"l"+str(i),f"dist({a},{b})")
             ms=bind(prefix+"ms"+str(i),f"shift({p},{a},{b})" if (i or start) and not round_start else "0")
             me=bind(prefix+"me"+str(i),f"end_shift({a},{b},{n})" if (i<len(pts)-2 or end) and not round_end else "0")
+            if roof:
+                depth=literal(roof.get("thickness",0.35))
+                emit("wall",f"place(strip(0,{L},0,{depth},({Z}+{roof_H}),{parapet},{L},{ms},{me}),{a},{b})")
             seg=path.get("segments",{}).get(str(i),{})
             key=front_key(path,i)
             op=seg.get("openings")
             grid_name=front_grids.get(key) if key not in implicit_fronts or op is None else None
             grid_count=grids[grid_name]["bays"] if grid_name else None
+            grid_spec = grids[grid_name] if grid_name else {}
+            axis_list = None
+            if "positions" in grid_spec:
+                axis_list = bind(prefix+"axes"+str(i), literal(list(enumerate(grid_spec["positions"]))))
+            def axis_at(j):
+                return (f"axis_position({axis_list},{j})" if axis_list
+                        else f"axis_center({L},{grid_count},{j})")
+            def fit_layout(expr):
+                if axis_list:
+                    expr = f"recenter_opening({expr},{axis_at('j')})"
+                if "width_limits" in grid_spec:
+                    caps = literal(list(enumerate(grid_spec["width_limits"])))
+                    expr = f"fit_opening({expr},axis_position({caps},j),{literal(grid_spec.get('min_width', 0))})"
+                return expr
             layout=seg.get("composition")
             if grid_count is not None:
                 requested=seg.get("bays",layout.get("bays") if layout is not None else None)
@@ -411,6 +474,9 @@ def generate(config):
                     raise ValueError("Unknown opening profile")
                 shape=SHAPES[layout.get("shape","rectangular")]
                 decor=DECOR[layout.get("decoration","none")]
+                # Leave room for the frame, crown, slab and plaster.
+                head=literal(max(layout.get("headroom", 0.75),
+                                 0.70 + layout.get("pediment_rise", 0.42) if decor else 0.75))
                 vertical=layout.get("vertical_layout","legacy")
                 if vertical not in ("legacy","historic"):
                     raise ValueError("Unknown vertical layout")
@@ -420,16 +486,17 @@ def generate(config):
                     raise ValueError("Unknown band style")
                 if vertical=="historic":
                     level=literal(path.get("level",0))
-                    args=f"{L},{H},{count},{level},{override('sill')},{override('headroom')},{shape},{decor},{override('pediment_rise')}"
+                    roof_head=literal(max(float(head), layout.get("headroom", 1.90 + 0.20*bool(decor)))) if cornice_at_top else head
+                    args=f"{L},{H},{count},{level},{override('sill')},{roof_head},{shape},{decor},{override('pediment_rise')}"
                     opener="historic_open_cornice" if cornice_at_top else "historic_open"
-                    layout_expr=f"[{opener}({args},j) for j in range({count})]"
+                    layout_expr=f"[{fit_layout(f'{opener}({args},j)')} for j in range({count})]"
                 elif profile=="roman-umbertine":
                     level=literal(path.get("level",0))
-                    args=f"{L},{H},{count},_style,{level},{override('sill')},{override('band_offset')},{shape},{decor},{override('pediment_rise')}"
-                    layout_expr=f"[profile_open({args},j) for j in range({count})]"
+                    args=f"{L},{H},{count},_style,{level},{override('sill')},{override('band_offset')},{shape},{decor},{override('pediment_rise')},{head}"
+                    layout_expr=f"[{fit_layout(f'profile_open({args},j)')} for j in range({count})]"
                 else:
-                    args=f"{L},{H},{count},_style,{override('width_ratio')},{override('sill')},{override('headroom')},{override('band_offset')},{shape},{decor},{override('pediment_rise')}"
-                    layout_expr=f"[layout_open({args},j) for j in range({count})]"
+                    args=f"{L},{H},{count},_style,{override('width_ratio')},{override('sill')},{head},{override('band_offset')},{shape},{decor},{override('pediment_rise')}"
+                    layout_expr=f"[{fit_layout(f'layout_open({args},j)')} for j in range({count})]"
                 openings=[]
             elif op is None:
                 count=seg.get("bays",1)
@@ -444,7 +511,7 @@ def generate(config):
                     sh=SHAPES[o.get("shape","rectangular")]
                     d=DECOR[o.get("decoration","none")]
                     par=PAR[o.get("parapet","iron")]
-                    center=f"axis_center({L},{grid_count},{o['axis']})" if grid_count is not None else literal(o["center"])
+                    center=axis_at(o["axis"]) if grid_count is not None else literal(o["center"])
                     values=[center,literal(o["width"]),literal(o["height"]),
                             literal(o.get("sill",0.65)),str(sh),literal(o.get("rise",o["width"]*0.25)),
                             str(int(o.get("kind")=="door")),str(d),literal(o.get("pediment_rise",0.3)),
@@ -476,10 +543,10 @@ def generate(config):
                 return f"layout_band({L},{ms},{me},{Z},{H},_style,{override('band_offset')},_cp)"
             def classic_band():
                 if path.get("cornice_profile","original" if style=="roman-umbertine" else "simple")=="simple":
-                    return f"classic_cornice({L},{ms},{me},{Z},{H},_cp)"
+                    return f"classic_cornice({L},{ms},{me},{Z},{cornice_H},_cp)"
                 projection=literal(path.get("cornice_projection",0.68))
                 brackets=int(path.get("cornice_brackets",True))
-                return f"original_cornice({L},{ms},{me},{Z},{H},{projection},{brackets})"
+                return f"original_cornice({L},{ms},{me},{Z},{cornice_H},{projection},{brackets})"
             bands=[]
             default_band=not has_incoming_transition(path)
             if layout is not None and layout.get("band_style")=="none":
@@ -661,7 +728,15 @@ def generate(config):
                     if grid_count is not None:
                         count=grid_count
                         profile_flag=int(base_profile=="roman-umbertine")
-                        terms=[f"[axis_basement_open({L},{count},{j},{bh},{profile_flag}) for q in range(base_clear(axis_center({L},{count},{j}),1.25,{door_set}))]" for j in range(count)]
+                        terms=[]
+                        for j in range(count):
+                            opening=f"axis_basement_open({L},{count},{j},{bh},{profile_flag})"
+                            if axis_list:
+                                opening=f"recenter_opening({opening},{axis_at(j)})"
+                            if "width_limits" in grid_spec:
+                                caps=literal(list(enumerate(grid_spec["width_limits"])))
+                                opening=f"fit_opening({opening},axis_position({caps},{j}),0)"
+                            terms.append(f"[{opening} for q in range(base_clear({axis_at(j)},1.25,{door_set}))]")
                     else:
                         candidate="basement_profile_open" if base_profile=="roman-umbertine" else "basement_open"
                         terms=[f"[{candidate}({L},{bh},{count},{j},{margin}) for q in range(base_clear(base_center({L},{count},{j},{margin}),1.25,{door_set}))]" for j in range(count)]
@@ -711,9 +786,10 @@ def generate(config):
                 if q and has_base_relief:
                     qs=int((i>0 or q.get("ends",True)) and not round_start)
                     qe=int((i<len(pts)-2 or q.get("ends",True)) and not round_end)
-                    args=f"{L},{ms},{me},{BRZ},{BRH},{literal(q.get('course_height',0.42))},{literal(q.get('long',0.95))},{literal(q.get('short',0.55))},{literal(q.get('projection',0.09))},{literal(q.get('joint',0.025))},{qs},{qe},{bop},_tw"
-                    qcolor=literal(tuple(q["color"])) if "color" in q else f"tint(_wc,{literal(q.get('tone',0.85))})"
-                    emit("relief",f"place(quoins({args}),{a},{b}) | mat(color={qcolor})")
+                    if qs or qe:
+                        args=f"{L},{ms},{me},{BRZ},{BRH},{literal(q.get('course_height',0.42))},{literal(q.get('long',0.95))},{literal(q.get('short',0.55))},{literal(q.get('projection',0.09))},{literal(q.get('joint',0.025))},{qs},{qe},{bop},_tw"
+                        qcolor=literal(tuple(q["color"])) if "color" in q else f"tint(_wc,{literal(q.get('tone',0.85))})"
+                        emit("relief",f"place(quoins({args}),{a},{b}) | mat(color={qcolor})")
             if plinth:
                 ph=literal(plinth.get("height",1.0))
                 if base:
@@ -750,6 +826,9 @@ def generate(config):
         for j,(aa,bb,cc,rr) in corner_data.items():
             ca=f"{aa},{bb},{cc},{rr}"
             emit("wall",f"corner_strip({ca},0,-_th,{Z},{roof_H})")
+            if roof:
+                depth=literal(roof.get("thickness",0.35))
+                emit("wall",f"corner_strip({ca},0,-{depth},({Z}+{roof_H}),{parapet})")
             base=path.get("basement")
             if base:
                 bh=literal(base["height"])
@@ -795,9 +874,9 @@ def generate(config):
             if cornice_at_top:
                 original=path.get("cornice_profile","original" if style=="roman-umbertine" else "simple")=="original"
                 if original:
-                    emit("trim",f"corner_cornice({ca},{Z},{roof_H},{literal(path.get('cornice_projection',0.68))},{int(path.get('cornice_brackets',True))})")
+                    emit("trim",f"corner_cornice({ca},{Z},{cornice_H},{literal(path.get('cornice_projection',0.68))},{int(path.get('cornice_brackets',True))})")
                 else:
-                    emit("trim",f"corner_classic({ca},{Z},{roof_H},_cp)")
+                    emit("trim",f"corner_classic({ca},{Z},{cornice_H},_cp)")
         for terrace in path.get("terraces",[]):
             i=terrace["segment"]
             a,b=pts[i:i+2]
@@ -810,8 +889,13 @@ def generate(config):
                 kind=PAR[terrace.get("parapet","iron")]
                 sides=terrace.get("side_returns")
                 if sides is None:
-                    gs=int(i==0 and not path.get("neighbors",{}).get("start"))
-                    ge=int(i==len(pts)-2 and not path.get("neighbors",{}).get("end"))
+                    # A terrace ends at its own boundaries, usually inside the
+                    # facade. Only suppress a return at a connected corner.
+                    gs=int(terrace["start"] > 1e-6 or
+                           not (i == 0 and path.get("neighbors", {}).get("start")))
+                    ge=int(i < len(pts)-2 or not path.get("neighbors", {}).get("end")
+                           or terrace["end"] < math.dist(path["points"][i], path["points"][i+1])-1e-6
+                           ) if "points" in path else 1
                 else:
                     gs=ge=int(sides)
                 emit("rail",f"place(terrace_join_guard({l},{r},{d},{Z},{kind},{L},{ms},{me},{gs},{ge}),{a},{b})")

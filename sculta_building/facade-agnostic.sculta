@@ -60,7 +60,7 @@ def cornice_console(x,z,p)=add([
     box(0.16,p*0.46,0.12,at=(x,-p*0.23,z+0.06)),
     box(0.25,p*0.86,0.07,at=(x,-p*0.43,z+0.38))
 ])
-def cornice_dentils(L,z,p)=add([box(0.105,p*0.29,0.12,at=(L*(j+0.5)/max(1,floor(L/0.22)),-p*0.68,z-0.42)) for j in range(max(1,floor(L/0.22)))])
+def cornice_dentils(L,z,p)=add([box(0.105,p*0.29,0.12,at=(L*(j+0.5)/max(1,floor(L/0.28)),-p*0.68,z-0.42)) for j in range(max(1,floor(L/0.28)))])
 def original_cornice(L,ms,me,z,h,p,brackets)=add([
     strip(0,L,-0.19,0,z+h-0.52,0.15,L,ms,me),
     strip(0,L,-p,0,z+h-0.15,0.15,L,ms,me),
@@ -88,7 +88,7 @@ def layout_ratio(style,v)=layout_value(v,0.34+0.14*style)
 def layout_band_z(style,h,v)=min(h*0.52,layout_value(v,1.25-0.55*style))
 def layout_sill_z(style,h,band,v)=min(h*0.62,max(band+0.22,layout_value(v,1.52-0.52*style)))
 def layout_head(style,h,v)=min(h*0.35,layout_value(v,0.75-0.20*style))
-def layout_open(L,h,n,style,ratio,sill,head,band,shape,decor,rise,j)=((j+0.5)*L/n,min(1.65,L/n*layout_ratio(style,ratio)),h-layout_sill_z(style,h,layout_band_z(style,h,band),sill)-layout_head(style,h,head),layout_sill_z(style,h,layout_band_z(style,h,band),sill),shape,min(1.65,L/n*layout_ratio(style,ratio))*0.25,0,decor,layout_value(rise,0.42),0,0,0)
+def layout_open(L,h,n,style,ratio,sill,head,band,shape,decor,rise,j)=((j+0.5)*L/n,min(1.65,L/n*layout_ratio(style,ratio)),max(0.01,h-layout_sill_z(style,h,layout_band_z(style,h,band),sill)-max(layout_head(style,h,head),layout_value(head,0.75))),layout_sill_z(style,h,layout_band_z(style,h,band),sill),shape,min(1.65,L/n*layout_ratio(style,ratio))*0.25,0,decor,layout_value(rise,0.42),0,0,0)
 def layout_band(L,ms,me,z,h,style,offset,p)=add([strip(0,L,-p*0.55,0,z+layout_band_z(style,h,offset)-0.16,0.08,L,ms,me),strip(0,L,-p,0,z+layout_band_z(style,h,offset)-0.08,0.08,L,ms,me)])
 # Historic vertical composition. Structural floor and decorative band are independent.
 # Level 0 is the raised ground floor. Explicit overrides are distances from floor.
@@ -110,7 +110,7 @@ def umbertine_width(level)=1.13*eq(level,-1)+1.35*eq(level,0)+1.42*eq(level,1)+1
 def umbertine_height(level)=0.99*eq(level,-1)+2.52*eq(level,0)+2.55*eq(level,1)+2.05*eq(level,2)+2.16*positive(level-2)
 def profile_sill(level,style,h,sill,band)=min(max(0,h-min(umbertine_height(level),max(0.01,h-0.70))-0.70),layout_sill_z(style,h,layout_band_z(style,h,band),sill))
 def profile_band_z(level,style,h,sill,band)=max(0.12,min(layout_band_z(style,h,band),profile_sill(level,style,h,sill,band)-0.12))
-def profile_open(L,h,n,style,level,sill,band,shape,decor,rise,j)=((j+0.5)*L/n,min(umbertine_width(level),L/n*0.45),min(umbertine_height(level),max(0.01,h-0.70)),profile_sill(level,style,h,sill,band),shape,min(umbertine_width(level),L/n*0.45)*0.25,0,decor,layout_value(rise,0.42),0,0,0)
+def profile_open(L,h,n,style,level,sill,band,shape,decor,rise,head,j)=((j+0.5)*L/n,min(umbertine_width(level),L/n*0.45),min(umbertine_height(level),max(0.01,h-profile_sill(level,style,h,sill,band)-head)),profile_sill(level,style,h,sill,band),shape,min(umbertine_width(level),L/n*0.45)*0.25,0,decor,layout_value(rise,0.42),0,0,0)
 def profile_layout_band(L,ms,me,z,h,style,level,sill,offset,p)=add([strip(0,L,-p*0.55,0,z+profile_band_z(level,style,h,sill,offset)-0.16,0.08,L,ms,me),strip(0,L,-p,0,z+profile_band_z(level,style,h,sill,offset)-0.08,0.08,L,ms,me)])
 def basement_profile_open(L,h,count,j,margin)=((margin+(j+0.5)*(L-2*margin)/max(1,count)),min(umbertine_width(-1),(L-2*margin)/max(1,count)*0.7),min(umbertine_height(-1),h*0.9),max(0,(h-min(umbertine_height(-1),h*0.9))/2),0,0,0,0,0,0,0,0)
 def basement_profile_ops(L,h,count,ms,me,th)=[basement_profile_open(L,h,count,j,basement_margin(ms,me,th)) for j in range(count)]
@@ -128,6 +128,21 @@ def base_center(L,count,j,margin)=margin+(j+0.5)*(L-2*margin)/max(1,count)
 def base_clear(c,w,doors)=1-positive(sum([positive((w+dw)/2+0.12-abs(c-dc)) for (dc,dw,dh,ds,dsh,dr,dk,dd,dp,dkey,db,dpar) in doors]))
 # Shared vertical axes for all storeys and basement openings.
 def axis_center(L,n,j)=(j+0.5)*L/n
+def axis_position(xs,j)=sum([x*eq(i,j) for (i,x) in xs])
+def op_c(o)=sum([c for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_w(o)=sum([w for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_h(o)=sum([h for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_s(o)=sum([s for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_sh(o)=sum([sh for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_r(o)=sum([r for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_k(o)=sum([k for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_d(o)=sum([d for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_pr(o)=sum([pr for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_key(o)=sum([key for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_bal(o)=sum([bal for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def op_par(o)=sum([par for (c,w,h,s,sh,r,k,d,pr,key,bal,par) in [o]])
+def recenter_opening(o,x)=(x,op_w(o),op_h(o),op_s(o),op_sh(o),op_r(o),op_k(o),op_d(o),op_pr(o),op_key(o),op_bal(o),op_par(o))
+def fit_opening(o,cap,minimum)=(op_c(o),min(cap,max(minimum,op_w(o))),op_h(o),op_s(o),op_sh(o),min(op_r(o),min(cap,max(minimum,op_w(o)))*0.5),op_k(o),op_d(o),op_pr(o),op_key(o),op_bal(o),op_par(o))
 def axis_basement_open(L,n,j,h,profile)=((j+0.5)*L/n,min(L/n*0.45,1.13*profile+1.25*(1-profile)),min(h*0.9,0.99*profile+0.75*(1-profile)),(h-min(h*0.9,0.99*profile+0.75*(1-profile)))/2,0,0,0,0,0,0,0,0)
 # Inward offsets use the interior (left) of the directed facade.
 def offset_endpoint(p,a,b,d)=advance(p,d,bearing(a,b)+90)
@@ -154,7 +169,7 @@ def trim_tool(c,w,h,s,sh,r,z,t)=opening_shape(c,w+2*t,h+t+0.09,z+s-0.09,sh,arch_
 def rust_block(l,r,b,t,p,L,ms,me,op,z,tw)=relief_block(l,r,b,t,p,L,ms,me)
 def relief_cut(m,op,z,tw)=cut_safe(m,[trim_tool(c,w,h,s,sh,ar,z,tw*(1+0.7*k)) for (c,w,h,s,sh,ar,k,d,pr,key,bal,par) in op])
 def rust_piece(l,r,b,t,p,L,ms,me)=extrude2d([(l-eq(l,0)*ms*p,-p),(r-eq(r,L)*me*p,-p),(r,0),(l,0)],b,t)
-def rust_row(l,r,b,t,p,L,ms,me,widths,period,phase,joint)=add([add([rust_piece(max(l,l+j*period+sum(pre)-phase),min(r,l+j*period+sum(pre)+w-phase-joint),b,t,p,L,ms,me) for j in range(max(1,ceil((r-l+phase-sum(pre))/period)))]) for (w,pre) in widths])
+def rust_row(l,r,b,t,p,L,ms,me,widths,period,phase,joint)=add([add([rust_piece(max(l,l+j*period+sum(pre)-phase),min(r,l+j*period+sum(pre)+w-phase-joint),b,t,p,L,ms,me) for j in range(max(0,ceil((r-l+phase-sum(pre)-joint-0.000001)/period)))]) for (w,pre) in widths])
 def rust_zone(l,r,b,h,course,widths,period,p,joint,L,ms,me,op,z,tw)=relief_cut(add([rust_row(l,r,b+row*course+joint/2,min(b+h,b+(row+1)*course-joint/2),p,L,ms,me,widths,period,eq(row%2,1)*sum([w*eq(len(pre),0) for (w,pre) in widths])/2,joint) for row in range(ceil(h/course))]),op,z,tw)
 # Leave space for alternating corner stones in the same courses.
 def rust_quoin_zone(l,r,b,h,course,widths,period,p,joint,L,ms,me,op,z,tw,qs,qe,ql,qshort)=relief_cut(add([rust_row(l+eq(l,0)*qs*(ql*eq(row%2,0)+qshort*eq(row%2,1)),r-eq(r,L)*qe*(qshort*eq(row%2,0)+ql*eq(row%2,1)),b+row*course+joint/2,min(b+h,b+(row+1)*course-joint/2),p,L,ms,me,widths,period,eq(row%2,1)*sum([w*eq(len(pre),0) for (w,pre) in widths])/2,joint) for row in range(ceil(h/course))]),op,z,tw)

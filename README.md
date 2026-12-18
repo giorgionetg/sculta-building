@@ -5,7 +5,9 @@ Procedural Roman Umbertine buildings and urban blocks for Blender, powered by Sc
 ## Repository
 
 - `sculta_building/` — Blender add-on, including its bundled recipe.
-- `pipe/` — source recipe, perimeter generator and example JSON.
+- `pipe/` — source recipe and perimeter generator.
+- `docs/` — tutorials and architecture.
+- `tmp/` — ignored local examples and generated files.
 - `scripts/` — build and packaging tools.
 - `tests/` — automated checks.
 - `dist/` — installable add-on release ZIP.
@@ -17,6 +19,12 @@ Use Blender 4.2 or newer, Node.js and Sculta CLI. Prepare the pinned CLI with `n
 The add-on can locate Sculta 0.4.7 in the npm cache. Alternatively, configure the Node.js and Sculta paths in add-on preferences.
 
 See the [add-on guide](sculta_building/README.md) for generation and LOD workflows.
+For a guided English walkthrough of all implemented features, read the
+[practical tutorial](docs/tutorial.md) or choose **Open tutorial**
+in Blender’s Sculta sidebar. Local examples live in the ignored `tmp/examples/`.
+
+The proposed [shared parametric model](docs/parametric-model.md) describes
+the CAD and OSM workflows and their connection to the Sculta generator.
 
 ## Develop
 
@@ -31,7 +39,7 @@ Edit `pipe/building-block.sculta` and `pipe/generate-perimeter.py` as the source
 To generate individual recipes and a placement manifest without Blender
 
 ```sh
-python3 pipe/generate-perimeter.py pipe/example-perimeter.json /tmp/building-block
+python3 pipe/generate-perimeter.py tmp/examples/example-perimeter.json /tmp/building-block
 ```
 
 The optional `--sculta` argument accepts a compatible native Sculta executable. Blender assembles the generated GLBs using the script's `assemble` mode.

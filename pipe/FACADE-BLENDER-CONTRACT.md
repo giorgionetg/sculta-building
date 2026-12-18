@@ -1,66 +1,81 @@
-# Contratto Blender → generatore di facciate
+# Blender → Facade Generator Contract
 
-## Scopo
+## Purpose
 
-Blender fornisce la geometria di riferimento e le scelte architettoniche.
-Il generatore produce solidi di facciata, cornici, aperture, balconi e terrazze
-in Sculta. Non occorre una pianta chiusa. Il contratto descrive l’input JSON del modulo
-`sculta_building.facade`, utilizzato dall’add-on Blender.
+Blender supplies the reference geometry and architectural choices. The generator
+produces Sculta solids for walls, frames, openings, balconies and terraces. A
+closed footprint is optional. This contract describes the JSON input to
+`sculta_building.facade`, used by the Blender add-on.
 
-Lo schema [facade-contract.schema.json](facade-contract.schema.json) usa JSON
-Schema 2020-12. L’esempio completo è [example-facade.json](example-facade.json).
+The [facade-contract.schema.json](facade-contract.schema.json) file uses JSON
+Schema 2020-12. Local examples may be available in `tmp/examples/`.
 
-## Coordinate e angoli
+## Shared vertical composition grid
 
-- Sistema destrorso, Z verso l’alto, misure in metri. Convertire le unità della
-  scena Blender prima dell’esportazione.
-- Ogni percorso è orientato. L’interno della parete è a sinistra guardando
-  nella direzione del percorso. Balconi e cornici sporgono verso destra.
-- `z` è la quota assoluta della base. `height` è l’altezza del solido di
-  facciata a quella quota. Percorsi diversi possono rappresentare piani diversi.
-- Fornire `points` in XY oppure `start`, `bearing`, `lengths` e `corners`.
-  `bearing` è misurato dall’asse X positivo in senso antiorario, in gradi.
-- Ogni angolo è il minore angolo tra il segmento entrante invertito e quello
-  uscente, in gradi. `turn` indica la svolta vista dall’alto, `left` o
-  `right`. Per una svolta a sinistra la direzione aumenta di 180° meno
-  l’angolo. Per una svolta a destra diminuisce della stessa quantità.
-- A 90° il taglio in pianta segue la bisettrice a 45°. A 120° segue quella
-  a 60°. A 180° il taglio è perpendicolare alla facciata. Il generatore
-  calcola gli offset condivisi per muri e cornici.
+`composition_grid` enables a shared distribution for one straight front with
+one section per floor. The planner resolves all floors before Sculta
+compilation. Axis positions are distances in meters from the start of the
+front. The style determines opening shapes and decoration.
 
-## Campi
+The modes are `auto`, `count` (with `count`) and `manual` (with sorted
+`positions`). Automatic mode preserves the axes of explicit ground-floor
+openings when `preserve_ground` is enabled. Other floors and the basement
+use the same axes. A doorway may interrupt the basement window on that axis.
 
-| Campo | Significato |
+`edge_margin`, `min_pier`, `min_width`, `max_width` and
+`preferred_spacing` control the distribution. Moving off-grid explicit
+openings requires `snap_explicit: true`. Incompatible layouts produce an
+error before generation. See `tmp/examples/example-composition-grid.json`
+when available.
+
+## Coordinates and corners
+
+- Use a right-handed coordinate system, Z up, in meters. Convert Blender scene
+  units before exporting.
+- Each path has a direction. The wall interior lies to the left when looking
+  along the path. Balconies and frames project to the right.
+- `z` is the absolute base elevation. `height` is the wall solid's height
+  at that elevation. Different paths can represent different floors.
+- Supply XY `points` or `start`, `bearing`, `lengths` and `corners`.
+  `bearing` is measured counterclockwise in degrees from positive X.
+- Each corner is the smaller angle between the reversed incoming segment
+  and the outgoing segment, in degrees. `turn` is `left` or `right`
+  when viewed from above. For a left turn the bearing increases by
+  180° minus the angle. For a right turn it decreases by the same amount.
+- At 90° the plan cut follows the 45° bisector. At 120° it follows the 60°
+  bisector. At 180° the cut is perpendicular to the facade. The generator
+  computes shared offsets for walls and cornices.
+
+## Fields
+
+| Field | Meaning |
 | --- | --- |
-| `style` | `roman-umbertine` (predefinito) o `contemporary` |
-| `wall_thickness` | Spessore verso l’interno, predefinito 0,45 m |
-| `facades` | Percorsi indipendenti, ciascuno con quota e altezza |
-| `id` | Identificatore univoco, necessario per le connessioni |
-| `segments` | Oggetto indicizzato dal segmento, a partire da `"0"` |
-| `bays` | Numero di finestre automatiche nel segmento |
-| `openings` | Aperture esplicite, in alternativa a `bays` |
-| `center` | Distanza del centro dall’inizio del segmento |
-| `width`, `height`, `sill` | Larghezza, altezza e quota del davanzale rispetto alla base |
-| `balcony` | Sporgenza opzionale dell’apertura in metri |
-| `parapet` | Tipo di parapetto per apertura, terrazza o connessione |
-| `terraces` | Terrazze perpendicolari a un singolo segmento, alla quota base |
-| `connections` | Collegamenti tra percorsi inferiori e superiori |
-| `neighbors` | Edifici adiacenti alle estremità della facciata |
+| `style` | `roman-umbertine` (default) or `contemporary` |
+| `wall_thickness` | Inward thickness, default 0.45 m |
+| `facades` | Independent paths with an elevation and height |
+| `id` | Unique identifier required for connections |
+| `segments` | Object indexed by segment number, starting at `"0"` |
+| `bays` | Number of automatic windows in the segment |
+| `openings` | Explicit openings, an alternative to `bays` |
+| `center` | Distance from segment start to opening center |
+| `width`, `height`, `sill` | Width, height and sill elevation relative to the base |
+| `balcony` | Optional opening projection in meters |
+| `parapet` | Parapet type for an opening, terrace or connection |
+| `terraces` | Terraces perpendicular to a single segment at its base elevation |
+| `connections` | Links between lower and upper paths |
+| `neighbors` | Adjacent buildings at the ends of the facade |
 
-Un segmento senza aperture rimane cieco. Per `terraces` indicare `segment`,
-`start`, `end` e `depth`. Per una connessione indicare gli ID `lower`
-e `upper`. `thickness` è lo spessore del solaio, predefinito 0,18 m.
-`guard` abilita il parapetto ed è attivo per impostazione predefinita.
+A segment without openings remains solid. For `terraces`, specify
+`segment`, `start`, `end` and `depth`. For a connection, specify the
+`lower` and `upper` IDs. `thickness` is the slab thickness, default 0.18 m.
+`guard` enables the parapet and defaults to true.
 
-I valori di `parapet` sono `iron`, `stone_balustrade`,
-`solid_masonry` e `none`. Il valore predefinito è `iron`.
-La balaustra comprende basamento, pilastrini e copertina. Il parapetto
-in muratura comprende un corpo pieno e una copertina.
+`parapet` accepts `iron`, `stone_balustrade`, `solid_masonry` and
+`none`. The default is `iron`. A stone balustrade includes a base,
+balusters and a cap. A masonry parapet includes a solid body and a cap.
+See `tmp/examples/example-parapets.json` for the three parapet types.
 
-Vedere [example-parapets.json](example-parapets.json) per balconi
-con i tre tipi di parapetto.
-
-## Esempio minimo
+## Minimal example
 
 ```json
 {
@@ -80,248 +95,241 @@ con i tre tipi di parapetto.
 }
 ```
 
-## Arretramenti e raccordi
+## Setbacks and connections
 
-Per una connessione, i due percorsi devono avere lo stesso numero di vertici,
-in ordine corrispondente. Ogni coppia di segmenti genera una porzione di
-solaio tra i due bordi. L’esempio completo mostra un arretramento ad angolo.
-La quota `z` del percorso superiore è la superficie finita della terrazza.
-La sommità del percorso inferiore deve essere al massimo
-`upper.z - thickness`. Blender deve verificare che i bordi non si incrocino,
-che le porzioni di solaio non si sovrappongano e che i vertici corrispondano
-agli angoli desiderati. Il generatore non ricava automaticamente tale
-corrispondenza da due percorsi arbitrari.
+The two paths in a connection must have the same number of vertices in
+corresponding order. Each pair of segments generates a slab between the two
+edges. The full example shows a corner setback. The upper path's `z` is the
+finished terrace surface. The top of the lower path must be at or below
+`upper.z - thickness`. Blender must check for crossing edges, overlapping
+slab sections and matching corner vertices. The generator does not infer
+correspondence between arbitrary paths.
 
-## Aperture e decorazioni
+## Openings and decoration
 
-Ogni apertura accetta `shape` con valori `rectangular` (predefinito),
-`round_arch` o `segmental_arch`. Per l’arco ribassato `rise` indica
-la freccia dell’arco in metri. Il valore predefinito è un quarto della
-larghezza. La forma modifica il foro nella parete e il vetro.
+Each opening accepts `shape` values `rectangular` (default), `round_arch`
+or `segmental_arch`. For a segmental arch, `rise` is the arch rise in
+meters, defaulting to one quarter of the width. The shape affects the wall
+opening and glazing.
 
-`kind: "door"` genera un portale con cornice più larga e superficie
-in legno. `keystone: true` aggiunge una chiave di volta agli archi.
-`decoration` seleziona `none`, `triangular_pediment` o
-`curved_pediment`. `pediment_rise` controlla l’altezza del timpano.
-Il timpano deve rientrare nell’altezza disponibile sopra l’apertura.
+`kind: "door"` generates a wider portal frame and a wood surface.
+`keystone: true` adds a keystone to arches. `decoration` selects `none`,
+`triangular_pediment` or `curved_pediment`. `pediment_rise` controls the
+pediment height. The pediment must fit above the opening.
 
-## Bugnato e fasce
+## Rustication and bands
 
-- `corner_quoins` sul percorso genera conci angolari alternati. `long`
-  e `short` definiscono le lunghezze sui due lati, `course_height` il
-  corso, `joint` il giunto e `projection` lo sbalzo. Con `ends: false`
-  si decorano soltanto gli angoli interni al percorso.
-- `rustication` sul segmento è una lista di zone con `start`, `end`,
-  `z`, `height`, `course_height`, `block_width`, `joint` e
-  `projection`. I giunti verticali sono sfalsati a corsi alterni.
-  `block_widths` permette una sequenza di larghezze in metri, per esempio
-  `[1.4, 0.75]`. La sequenza si ripete lungo il corso e parte da un
-  elemento successivo nei corsi alterni. In sua assenza si usa `block_width`.
-- `vertical_bands` sul segmento è una lista di fasce con `start`,
-  `end`, `z`, `height` e `projection`. `course_height` positivo
-  suddivide la fascia in conci.
+- `corner_quoins` on a path generates alternating corner stones. `long`
+  and `short` set the lengths on both sides, `course_height` the course
+  height, `joint` the joint width and `projection` the projection.
+  With `ends: false`, only internal path corners are decorated.
+- `rustication` on a segment is a list of zones with `start`, `end`, `z`,
+  `height`, `course_height`, `block_width`, `joint` and `projection`.
+  Vertical joints alternate between courses. `block_widths` accepts a
+  sequence of widths in meters, such as `[1.4, 0.75]`. The sequence repeats
+  along each course and starts at the next element on alternate courses.
+  Without it, `block_width` is used.
+- `vertical_bands` is a list of bands with `start`, `end`, `z`,
+  `height` and `projection`. A positive `course_height` divides the band
+  into stones.
 
-Le quote `z` delle zone sono relative alla base del percorso. Le decorazioni
-si interrompono attorno alle aperture. I conci angolari hanno precedenza sulle
-fasce verticali, che hanno precedenza sul bugnato diffuso.
+Zone `z` values are relative to the path base. Decorations stop around
+openings. Corner stones take precedence over vertical bands, which take
+precedence over general rustication.
 
-Esempio [example-ornaments.json](example-ornaments.json). Le sottoricette
-Sculta sono in `facade-openings.sculta` e `facade-ornaments.sculta`.
+See `tmp/examples/example-ornaments.json`. The Sculta subrecipes are in
+`facade-stonework.sculta` and `facade-orders.sculta`.
 
-### Regola del piano terra
+### Ground-floor rule
 
-I tratti con bugnato al piano terra non possono avere balconi o terrazzini.
-Il generatore segnala un errore per queste combinazioni. Il campo `level`
-identifica il piano, con `0` per il piano terra. In assenza di `level`, i
-percorsi alla quota minima dell’input sono considerati piano terra.
-Il seminterrato usa finestre con inferriate a filo facciata.
+Rusticated ground-floor sections cannot contain balconies or small terraces.
+The generator reports an error for these combinations. `level` identifies
+the floor, with 0 for the ground floor. Without `level`, paths at the lowest
+input elevation are treated as ground floor. Basement windows use grilles
+flush with the facade.
 
-### Colori del bugnato
+### Rustication colors
 
-`color` imposta un colore RGB uniforme per una zona, una fascia verticale
-o i conci angolari. Ogni componente è compresa tra 0 e 1. I singoli blocchi
-condividono la stessa tinta.
+`color` sets a uniform RGB color for a zone, vertical band or corner stones.
+Each component ranges from 0 to 1. Individual blocks share the same tint.
 
-Per una tinta uniforme rispetto alla parete, usare `tone` sulla zona
-rusticata o sui conci angolari. Il valore moltiplica i componenti RGB di `wall_color` e viene
-limitato a 1 per componente. Ad esempio `tone: 0.85` scurisce il bugnato.
-Non combinare `tone` con `color` nella stessa zona.
-Per raccordare il colore ai bordi, assegnare lo stesso `tone` al bugnato
-e ai conci angolari.
-`wall_color` e `trim_color` impostano i colori RGB della parete e delle
-cornici per l’intera generazione.
+Use `tone` on rustication or corner stones for a tint relative to the wall.
+It multiplies the RGB components of `wall_color`, capped at 1 per component.
+For example, `tone: 0.85` darkens the rustication. Do not combine `tone`
+and `color` in the same zone. Assign the same `tone` to rustication and
+corner stones to match their colors at the edges. `wall_color` and
+`trim_color` set the wall and frame RGB colors for the entire generation.
 
-## Seminterrato
+## Basement
 
-Il campo opzionale `basement` genera il muro sottostante. La base del
-percorso `z` è la quota superiore del seminterrato. `height` misura
-l’altezza verso il basso. `bays` indica il numero di finestre rettangolari
-per segmento. `grilles` abilita le inferriate di sicurezza davanti ai vetri
-ed è attivo per impostazione predefinita.
+The optional `basement` field generates the wall below the path. The path's
+`z` is the top of the basement. Its `height` extends downward. `bays`
+specifies the number of rectangular windows per segment. `grilles` enables
+security bars in front of the glazing and defaults to true.
 
-Il seminterrato rimane a filo facciata lungo tutto il percorso, inclusi
-gli angoli. Non genera solai sporgenti o ringhiere. Lo schema rifiuta i
-parametri di sporgenza e parapetto nel campo `basement`.
+The basement remains flush with the facade along the entire path, including
+corners. It generates no projecting slabs or railings. The schema rejects
+projection and parapet parameters in `basement`.
 
-La finitura segue il piano terra. Dove è presente il bugnato, i corsi
-proseguono sotto la quota del piano terra con le stesse proporzioni e tinte.
-Anche i conci angolari proseguono verso il basso. Nelle zone prive di bugnato
-si generano lastre di pietra regolari. Le finestre del seminterrato interrompono
-entrambe le finiture.
+The finish follows the ground floor. Where rustication is present, courses
+continue below ground-floor level with the same proportions and colors.
+Corner stones also extend downward. Plain areas receive regular stone
+panels. Basement windows interrupt both finishes.
 
-Vedere [example-basement.json](example-basement.json).
+See `tmp/examples/example-basement.json`.
 
-## Edifici adiacenti di altezza diversa
+## Adjacent buildings of different heights
 
-Per una facciata al confine con un altro edificio, Blender può fornire
-`neighbors.start` e/o `neighbors.end`. Ogni vicino contiene
-`height` (quota assoluta della sommità), `angle` (angolo in pianta tra
-la facciata e il ritorno verso l’interno) e `length` (lunghezza del muro
-laterale da generare, misurata dal vertice).
+For a facade bordering another building, Blender can supply
+`neighbors.start` and/or `neighbors.end`. Each neighbor contains `height`
+(absolute top elevation), `angle` (plan angle between the facade and inward
+return), and `length` (side wall length from the vertex).
 
-Se il vicino è più basso, viene generato un ritorno cieco sul lato della
-facciata, dalla quota maggiore tra la base della facciata e la sommità del
-vicino fino alla sommità della facciata. Il taglio alla giunzione segue
-la bisettrice. Se il vicino è alto quanto la facciata o di più, il ritorno
-non viene generato. In assenza del campo il bordo rimane libero.
+If the neighbor is lower, a blind return is generated from the greater of
+the facade base and neighbor top up to the facade top. The joint follows
+the bisector. No return is generated when the neighbor is as high as or
+higher than the facade. Without a neighbor field, the edge remains free.
 
-La lunghezza del ritorno deve essere fornita da Blender in base alla profondità
-effettivamente esposta. Il generatore non deduce la sagoma del vicino.
-Per edifici con più quote lungo il confine, fornire percorsi separati per
-ciascuna porzione con altezza costante.
+Blender must supply the return length from the actually exposed depth.
+The generator does not infer the neighbor's shape. For varying heights along
+a boundary, supply separate paths for each constant-height portion.
 
-Il campo opzionale `finish` seleziona il trattamento del ritorno.
+The optional `finish` field selects the return treatment.
 
-| Valore | Risultato |
+| Value | Result |
 | --- | --- |
-| `raw` | Parete cieca grigia, senza cornici o fasce. È il valore predefinito. |
-| `facade` | Parete con aperture, vetri, cornici e fascia superiore nello stile scelto. |
+| `raw` | Blind gray wall without frames or bands. This is the default. |
+| `facade` | Wall with openings, glazing, frames and a top band in the selected style. |
 
-Con `facade`, `bays` controlla il numero di finestre sul tratto esposto.
-Il valore automatico dipende dalla lunghezza. Se l’altezza esposta è inferiore
-a 1,8 m il tratto rimane cieco. Per allineare le finestre ai piani, fornire
-percorsi distinti con quote di base corrispondenti ai piani.
+With `facade`, `bays` controls the number of windows on the exposed portion.
+The automatic value depends on length. Below 1.8 m of exposed height the
+return remains blind. To align windows with floors, provide distinct paths
+with matching base elevations.
 
-Esempio [example-neighbors.json](example-neighbors.json).
+See `tmp/examples/example-neighbors.json`.
 
-## Validazione e limiti
+## Validation and limits
 
 ```sh
-python3 pipe/validate-facade.py pipe/example-facade.json
+python3 pipe/validate-facade.py tmp/examples/example-facade.json
 SCULTA_CLI=/path/to/sculta.mjs python3 tests/test_facade.py
 ```
 
-Il validatore richiede `jsonschema`. Nel pannello Sculta, **Generate facade
-from JSON** importa la facciata al cursore 3D. La compilazione avviene per
-componenti a causa del limite di espansione delle macro del compilatore.
-La verifica delle intersezioni e dei solidi richiede anche il controllo
-geometrico in Blender. I percorsi indipendenti non vengono raccordati
-automaticamente.
+The validator requires `jsonschema`. In the Sculta panel, **Generate facade
+from JSON** imports the facade at the 3D cursor. Compilation is split into
+components because of the compiler's macro expansion limit. Intersections
+and solids also require geometric inspection in Blender. Independent paths
+are not automatically joined.
 
-## Altezze e composizione verticale
+## Heights and vertical composition
 
-Blender può fornire `storeys.heights` come lista di interpiani in metri,
-dal piano terra verso l’alto. `base_z` resta la quota del piano terra.
-La lista è alternativa a `ground_height` e `upper_height`, ancora supportati.
-Ogni percorso indica il proprio `level` a partire da zero.
-Le quote strutturali sono calcolate in Sculta dalla somma degli interpiani.
+Blender can supply `storeys.heights` as a list of floor-to-floor heights
+in meters, starting at the ground floor. `base_z` remains the ground-floor
+elevation. The list is an alternative to `ground_height` and
+`upper_height`, which remain supported. Each path specifies its zero-based
+`level`. Sculta calculates structural elevations from the sum of heights.
 
-Per attivare la composizione storica, impostare
-`composition.vertical_layout: "historic"` con lo stile e il profilo di
-apertura romano umbertino. Il comportamento predefinito resta `legacy`.
-Sculta sceglie davanzale e altezza del vano in base al livello e allo spazio
-disponibile. La fascia segue il davanzale, con un distacco dalla quota
-strutturale. `sill`, `headroom` e `band_offset` consentono di regolare
-rispettivamente davanzale, spazio sopra il vano e quota superiore della fascia,
-tutti rispetto alla base del piano. Le quote sono limitate allo spazio disponibile.
-`band_style` accetta `single`, `double` o `none`. `band: false`
-disabilita la fascia. Le cornici di transizione restano configurabili con
-`transition`, evitando fasce duplicate sul livello successivo.
+To enable historic composition, set `composition.vertical_layout:
+"historic"` with the Roman Umbertine style and opening profile. The default
+is `legacy`. Sculta chooses the sill and opening height from the level and
+available space. The band follows the sill, offset from the structural
+elevation. `sill`, `headroom` and `band_offset` control the sill, space
+above the opening and band top respectively, all relative to the floor base.
+Dimensions are constrained by available space. `band_style` accepts
+`single`, `double` or `none`. `band: false` disables the band.
+`transition` configures transition moldings while avoiding duplicate bands
+on the next level.
 
-Vedere [example-historic-levels.json](example-historic-levels.json).
+See `tmp/examples/example-historic-levels.json`.
 
-Con `vertical_layout: "historic"` e `classic_cornice: true` in sommità,
-Sculta riserva automaticamente spazio tra la finestra e il cornicione.
-Il valore `headroom`, se presente, misura la distanza totale dal vano alla
-sommità del piano e viene limitato a un minimo di 0,62 m per il cornicione.
+With `vertical_layout: "historic"` and `classic_cornice: true` at the top,
+Sculta reserves space between the window and cornice. An explicit `headroom`
+measures the total distance from opening top to floor top and is constrained
+to at least 0.62 m for the cornice.
 
-Per il livello più alto con composizione storica e cornicione classico,
-Sculta conserva l’altezza di riferimento del vano e riserva di default
-1,90 m tra la sommità del vano e quella della facciata, di cui 0,52 m
-per il cornicione. Con un timpano aggiunge 0,20 m. Se l’interpiano
-fornito non basta, la sommità della parete viene rialzata quanto serve.
-Le quote dei pavimenti restano invariate. `headroom` permette di
-impostare la distanza totale, con minimo 1,30 m.
+For the highest level with historic composition and a classic cornice, Sculta
+preserves the reference opening height and reserves 1.90 m by default between
+the opening top and facade top, including 0.52 m for the cornice. A pediment
+adds 0.20 m. If the supplied floor height is insufficient, the wall top rises
+as needed. Floor elevations remain unchanged. `headroom` sets the total
+distance, with a minimum of 1.30 m.
 
-## Margine sopra il portone
-Per i portoni espliciti del piano terra Sculta riserva 0,55 m di intonaco
-tra la sommità della cornice del portone e la fascia superiore.
-Se manca spazio, riduce l’altezza del vano mantenendo la soglia a quota strada.
-Cornici, vetro o legno e conci dell’arco seguono il vano corretto.
+## Clearance above the entrance
 
+For explicit ground-floor doors, Sculta reserves 0.55 m of plaster between the
+top of the door frame and the band above. If space is insufficient, it reduces
+the opening height while keeping the threshold at street level. Frames,
+glazing or wood, and arch stones follow the adjusted opening.
 
-## Zoccolo in pietra e cornicione originale
+## Stone plinth and original cornice
 
-Il campo facoltativo `plinth` sul piano terra genera lastre regolari
-con giunti, raccordate agli angoli e interrotte dalle aperture. Senza il
-campo resta la finitura precedente. Con il seminterrato, lo zoccolo parte
-dalla sua base e deve rientrare nella sua altezza. Senza seminterrato
-parte dalla base del piano terra.
+The optional `plinth` field on the ground floor generates regular jointed
+slabs, joined at corners and interrupted by openings. Without the field,
+the previous finish remains. With a basement, the plinth starts at its base
+and must fit within its height. Without a basement, it starts at the
+ground-floor base.
 
-Esempio `"plinth": {"height": 1.25, "panel_width": 1.4,
-"projection": 0.15, "joint": 0.018, "color": [0.78, 0.70, 0.55]}`.
+Example: `"plinth": {"height": 1.25, "panel_width": 1.4, "projection":
+0.15, "joint": 0.018, "color": [0.78, 0.70, 0.55]}`.
 
-Con `classic_cornice: true`, lo stile romano usa per default i tre
-profili originali della vecchia ricetta, adattati alla sommità del
-prospetto. `cornice_profile: "simple"` conserva il profilo semplificato.
-`cornice_projection` regola l’aggetto originale (default 0,68 m) e
-`cornice_brackets: false` disabilita le mensole. Il colore dei conci
-angolari si può impostare con `corner_quoins.color`.
+With `classic_cornice: true`, the Roman style defaults to the three original
+profiles from the earlier recipe, adapted to the facade top.
+`cornice_profile: "simple"` retains the simplified profile.
+`cornice_projection` controls the original projection (default 0.68 m).
+`cornice_brackets: false` disables brackets. Set corner stone color with
+`corner_quoins.color`.
 
+The original cornice includes dentils about every 22 cm and stepped brackets
+about every 54 cm. Brackets descend up to 88 cm from the top. The default
+distance above the top-floor openings is 1.90 m, measured to the facade top.
+Facade elevations may increase to keep openings clear.
 
-Il cornicione originale comprende ora dentelli ravvicinati ogni circa
-22 cm e mensole a gradini ogni circa 54 cm. Le mensole scendono fino
-a 88 cm dalla sommità. La distanza predefinita sopra i vani dell’ultimo
-piano è 1,90 m, misurata fino alla sommità della facciata.
-Le quote della facciata possono aumentare per lasciare libero il vano.
+### Walkable roof
 
+On the top floor, `roof_terrace` separates the deck elevation from the
+parapet top. The cornice is generated above the parapet. For a connected
+perimeter, specify `parapet_height` and `thickness` on every facade.
+Supply `footprint` on one facade only to generate the full slab, with
+`deck_thickness` controlling its thickness. Footprint coordinates follow
+facade order without repeating the first point. The field requires
+`classic_cornice: true`. Model roof access separately.
 
-## Persiane
-La sottoricetta `facade-shutters.sculta` genera due ante incernierate.
-Ogni anta misura metà del vano più 2,5 cm per il bordo della cerniera.
-L’angolo 0° indica chiusa, 180° indica aperta contro la parete.
+## Shutters
 
-Il campo globale facoltativo `shutter_seed` (intero) varia in modo
-ripetibile e indipendente le due ante di ogni finestra con persiane.
-Senza seed le ante sono aperte a 180°. Per una posizione precisa su
-un’apertura usare `shutter_angles: [55, 120]` nell’ordine sinistra,
-destra. Questo campo abilita le persiane per quell’apertura.
+`facade-shutters.sculta` generates two hinged leaves. Each leaf is half
+the opening width plus 2.5 cm for the hinge edge. An angle of 0° means
+closed; 180° means open against the wall.
 
-## Dettagli architettonici
-Ogni segmento accetta `details`, una lista di elementi con `kind`,
-`z` relativo alla base del piano, dimensioni in metri e `color` opzionale.
-Le posizioni X sono misurate dall’inizio del segmento.
+The optional global integer `shutter_seed` varies the two leaves of each
+shuttered window independently and repeatably. Without a seed, leaves open
+to 180°. For a specific opening, use `shutter_angles: [55, 120]` in
+left-to-right order. This field enables shutters for that opening.
 
-- `pilaster` usa `x`, `width`, `height`, `projection` e
-  `variant` tra `plain`, `fluted` e `ornate`.
-- `frieze` usa `start`, `end`, `height`, `projection`, `spacing`
-  e `variant` tra `plain`, `rosettes` e `diamonds`.
-- `crown` usa `x`, `z` alla base del timpano, `width`, `height`
-  e `variant` tra `lintel`, `triangular`, `curved` e `ornate`.
-- `arch_ring` usa `x`, `z` alla base del vano, `width` e `height`
-  per i conci radiali e la chiave dell’arco semicircolare.
+## Architectural details
 
-Le zone `rustication` accettano `profile: "bossed"` per corsi a
-rilievo a due livelli. Il profilo predefinito resta `flat`.
-Le aperture con balcone accettano `balcony_supports: true` per le
-mensole. Le balaustre in pietra usano colonnine tornite a sezioni.
-Le famiglie sono in `facade-stonework.sculta`, `facade-orders.sculta`
-e `facade-balconies.sculta`.
+Each segment accepts `details`, a list of elements with `kind`, `z`
+relative to the floor base, dimensions in meters and optional `color`.
+X positions are measured from the start of the segment.
 
-### Angoli arrotondati
-`rounded_corners: {"1": 2.0}` arrotonda il vertice interno 1 con raggio
-esterno di 2 m. Il raggio deve superare lo spessore del muro e lasciare
-spazio sui due segmenti. Sono supportate svolte convesse a sinistra.
-I percorsi `align_to` ereditano i raggi. Le aperture restano sui tratti
-rettilinei. Sculta genera il raccordo curvo, le fasce e il cornicione.
-Il raccordo delle decorazioni locali delle lesene resta sul tratto piano.
+- `pilaster` uses `x`, `width`, `height`, `projection` and a
+  `variant` of `plain`, `fluted` or `ornate`.
+- `frieze` uses `start`, `end`, `height`, `projection`, `spacing`
+  and a `variant` of `plain`, `rosettes` or `diamonds`.
+- `crown` uses `x`, `z` at the pediment base, `width`, `height` and
+  a `variant` of `lintel`, `triangular`, `curved` or `ornate`.
+- `arch_ring` uses `x`, `z` at the opening base, `width` and `height`
+  for radial stones and the semicircular arch keystone.
+
+Rustication zones accept `profile: "bossed"` for two-level relief.
+The default is `flat`. Balconies accept `balcony_supports: true` for
+brackets. Stone balustrades use turned, sectioned balusters. The families
+are in `facade-stonework.sculta`, `facade-orders.sculta` and
+`facade-balconies.sculta`.
+
+### Rounded corners
+
+`rounded_corners: {"1": 2.0}` rounds internal vertex 1 with a 2 m outer
+radius. The radius must exceed wall thickness and fit on both segments.
+Convex left turns are supported. `align_to` paths inherit the radii.
+Openings remain on straight segments. Sculta generates the curved connection,
+bands and cornice. Local pilaster decorations remain on the flat portion.

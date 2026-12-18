@@ -1,0 +1,52 @@
+"""Built-in facade editor starting configuration."""
+
+import copy
+
+_PRESET = {'style': 'roman-umbertine',
+ 'wall_thickness': 0.45,
+ 'facades': [{'id': 'ground',
+              'level': 0,
+              'points': [[0, 0], [20, 0]],
+              'z': 0,
+              'height': 4.5,
+              'segments': {'0': {'openings': [{'center': 2.5,
+                                               'width': 1.4,
+                                               'height': 2.5,
+                                               'sill': 0.8},
+                                              {'center': 6,
+                                               'width': 1.4,
+                                               'height': 2.5,
+                                               'sill': 0.8},
+                                              {'center': 10,
+                                               'width': 2.2,
+                                               'height': 3.4,
+                                               'sill': 0.1,
+                                               'kind': 'door',
+                                               'shape': 'round_arch'},
+                                              {'center': 14,
+                                               'width': 1.4,
+                                               'height': 2.5,
+                                               'sill': 0.8},
+                                              {'center': 17.5,
+                                               'width': 1.4,
+                                               'height': 2.5,
+                                               'sill': 0.8}]}}},
+             {'id': 'nobile',
+              'level': 1,
+              'points': [[0, 0], [20, 0]],
+              'z': 4.5,
+              'height': 4,
+              'segments': {'0': {'composition': {'bays': 5,
+                                                 'decoration': 'triangular_pediment',
+                                                 'shutters': True}}}},
+             {'id': 'upper',
+              'level': 2,
+              'points': [[0, 0], [20, 0]],
+              'z': 8.5,
+              'height': 3.5,
+              'classic_cornice': True,
+              'segments': {'0': {'composition': {'bays': 5, 'shutters': True}}}}]}
+
+
+def three_floor_facade():
+    return copy.deepcopy(_PRESET)

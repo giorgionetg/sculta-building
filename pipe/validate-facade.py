@@ -11,6 +11,7 @@ except ImportError:
     sys.exit("Install jsonschema to validate the facade contract.")
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "sculta_building"))
 spec = importlib.util.spec_from_file_location("facade_generator", HERE.parent / "sculta_building" / "facade.py")
 generator = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(generator)
